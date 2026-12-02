@@ -81,7 +81,7 @@ In `navigation-panel`, select a SOFiSTiK program in the outline and press Space 
 
 Calculation WPS and Calculation SPS save the source before launching the calculation. An open child buffer is saved too. The selected editor, cursor position and environments stay attached to that action while saving. Changes to focus do not redirect it. Save hooks may update the source, including whitespace cleanup; the calculation reads the resulting file from disk. A path change, unsaved edit, failed save or package deactivation during saving prevents that action from launching.
 
-Calculation SPS runs through Tasks. Its execution retains the selected SPS installation and source revision. Tasks shows the calculation log, can stop the job and reserves the calculation directory until the process has finished. The result list includes standard outputs updated by this run, such as the CDB, PLB report and protocol.
+Calculation SPS runs through Tasks. Its execution retains the selected SPS installation and verifies the saved source contents before launch. Tasks shows the calculation log, can stop the job and reserves the calculation directory until the process has finished. The result list includes standard outputs updated by this run, such as the CDB, PLB report and protocol.
 
 Declare additional calculation files with one directive per line:
 

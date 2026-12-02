@@ -56,10 +56,24 @@ describe("SOFiSTiK SPS and Tasks output reservations", () => {
 
   it("deduplicates SPS and keeps cleanup waiting while the database is being written", async () => {
     const calculate = () => runtime.operation(editorContext(editor)).runCalc("sps");
-    await calculate();
+    let release;
+    const hold = service.withOutputLocks(
+      [directory],
+      () => new Promise((resolve) => (release = resolve)),
+    );
+    await conditionPromise(() => Boolean(release), "the calculation directory to be held");
     const target = { providerId: "sofistik-tools", filePath: source };
-    const job = service.getJob(target);
-    if (!job) throw new Error("The captured editor did not submit an SPS job.");
+    let job;
+    try {
+      await calculate();
+      job = service.getJob(target);
+      if (!job) throw new Error("The captured editor did not submit an SPS job.");
+      const date = new Date(Date.now() - 3000);
+      fs.utimesSync(source, date, date);
+    } finally {
+      release();
+      await hold;
+    }
     await conditionPromise(
       () => children.length === 1 || job.finishedAt,
       "the SPS process to start",
