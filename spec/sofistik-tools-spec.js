@@ -906,6 +906,10 @@ describe("sofistik-tools", () => {
   });
 
   describe("clean commands", () => {
+    beforeEach(async () => {
+      await lumine.packages.activatePackage("tasks");
+    });
+
     it("builds cleanup levels with explicit recursion", () => {
       const base = mainModule.cleanupPattern({ level: 1 });
       expect(base.startsWith("*{.erg,")).toBe(true);

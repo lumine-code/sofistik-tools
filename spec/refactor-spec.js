@@ -344,6 +344,7 @@ describe("SOFiSTiK operation boundaries", () => {
   });
 
   it("edits programs and cleans selected folders without resolving any environment", async () => {
+    await lumine.packages.activatePackage("tasks");
     const editor = await openSource("model.dat", "+PROG AQUA\nEND\n");
     fs.writeFileSync(path.join(directory, "sofistik.def"), "SOF_EDITION=invalid\n");
     const generated = path.join(directory, "model.erg");
@@ -438,6 +439,7 @@ describe("SOFiSTiK operation boundaries", () => {
   });
 
   it("captures custom-clean selection and closes the dialog with its package", async () => {
+    await lumine.packages.activatePackage("tasks");
     const first = path.join(directory, "first");
     const second = path.join(directory, "second");
     fs.mkdirSync(first);

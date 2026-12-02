@@ -81,6 +81,8 @@ In `navigation-panel`, select a SOFiSTiK program in the outline and press Space 
 
 Calculation WPS and Calculation SPS save the source before launching the calculation. An open child buffer is saved too. The selected editor, cursor position and environments stay attached to that action while saving. Changes to focus do not redirect it. Save hooks may update the source, including whitespace cleanup; the calculation reads the resulting file from disk. A path change, unsaved edit, failed save or package deactivation during saving prevents that action from launching.
 
+Calculation SPS runs through Tasks. Its execution retains the selected SPS installation and source revision. Tasks shows the calculation log, can stop the job and reserves the calculation directory until the process has finished. The result list includes standard outputs updated by this run, such as the CDB, PLB report and protocol.
+
 Declare additional calculation files with one directive per line:
 
 ```text
@@ -170,6 +172,8 @@ Press Enter to apply a quick-filter draft and Escape to cancel it. All whitespac
 ## Maintenance
 
 Clean operates on the selected folders. Levels progressively include result files, interface databases, CDB databases, then reports and backups. Recursively applies the same level below the selected folders. Custom Pattern captures the folders before opening its prompt, so changing tree selection while entering the pattern does not change the deletion target.
+
+Clean uses Tasks to reserve the selected result paths and their directories. When SPS is writing there, Clean waits for the calculation to release its reservation. Calculation SPS and Clean require an active Tasks provider.
 
 WinGRAF fixes apply only to selected `.gra` files or matching files in selected folders. Both maintenance operations report individual failures and stop further mutations when the package is deactivated. No matching files is a valid result.
 

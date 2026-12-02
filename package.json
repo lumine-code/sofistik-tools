@@ -23,7 +23,8 @@
     "language-text",
     "code-lens",
     "open-external",
-    "launcher"
+    "launcher",
+    "tasks"
   ],
   "main": "./lib/main",
   "files": [
@@ -80,6 +81,11 @@
     "launcher": {
       "versions": {
         "^1.1.0": "consumeLauncher"
+      }
+    },
+    "tasks": {
+      "versions": {
+        "^1.0.0": "consumeTasks"
       }
     }
   },

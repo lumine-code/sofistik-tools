@@ -139,6 +139,7 @@ The examples list can be restyled from your `styles.css`, e.g.:
 - `open-external`: consumed to resolve automatic native application releases from the adjacent `sofistik.def` or installed-release fallback, independently of explicit Launcher choices.
 - `pdf-view` (2.0): consumed to open and reuse PDF manual viewers at the top of named destinations' pages; a provider must be active for help to open in the editor.
 - `launcher` (1.1): consumed to choose a manual opener and destination while preserving page-top navigation through the active PDF service.
+- `tasks` (1.0): consumed to run SPS calculations and coordinate access to result files during cleanup.
 
 ## Contributing
 
