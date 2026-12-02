@@ -3,6 +3,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { EventEmitter } = require("node:events");
 const childProcess = require("node:child_process");
+const { editorContext } = require("../lib/command-context");
 
 describe("SOFiSTiK SPS and Tasks output reservations", () => {
   let directory, source, output, main, editor, runtime, children, service, spawn;
@@ -20,6 +21,8 @@ describe("SOFiSTiK SPS and Tasks output reservations", () => {
     runtime = await main.ensureRuntime();
     service = main.tasksService;
     editor = await lumine.workspace.open(source);
+    lumine.grammars.assignLanguageMode(editor.getBuffer(), "source.sofistik");
+    await editor.getBuffer().getLanguageMode().ready;
     children = [];
     const executable = path.join(directory, "sps.exe");
     const nativeSpawn = childProcess.spawn;
@@ -52,15 +55,21 @@ describe("SOFiSTiK SPS and Tasks output reservations", () => {
   });
 
   it("deduplicates SPS and keeps cleanup waiting while the database is being written", async () => {
-    await runtime.runCalc("sps");
-    await conditionPromise(() => children.length === 1, "the SPS process to start");
+    const calculate = () => runtime.operation(editorContext(editor)).runCalc("sps");
+    await calculate();
     const target = { providerId: "sofistik-tools", filePath: source };
     const job = service.getJob(target);
+    if (!job) throw new Error("The captured editor did not submit an SPS job.");
+    await conditionPromise(
+      () => children.length === 1 || job.finishedAt,
+      "the SPS process to start",
+    );
+    if (!children.length) throw new Error(job.error?.message ?? `SPS settled as ${job.state}.`);
     expect(job.state).toBe("running");
     expect(spawn.calls.argsFor(0)[1]).toEqual([source]);
     fs.writeFileSync(output, "example result");
 
-    await runtime.runCalc("sps");
+    await calculate();
     expect(service.getJob(target)).toBe(job);
     expect(spawn).toHaveBeenCalledTimes(1);
     let cleaned = false;
