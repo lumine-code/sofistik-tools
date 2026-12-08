@@ -174,7 +174,7 @@ describe("SOFiSTiK versioned path openers", () => {
     expect(available.find(({ id }) => id === "open-external").isDefault).toBe(true);
 
     await host.getModel().selectItemById("sofistik-tools:animator-2026");
-    await host.getModel().runAction("launcher:open-current");
+    await host.getModel().confirmSelection();
     expect(launch).toHaveBeenCalledOnceWith(
       path.join(explicitInstall, "animator.exe"),
       [filePath],
@@ -215,7 +215,7 @@ describe("SOFiSTiK versioned path openers", () => {
     });
     await host.getModel().selectItemById("sofistik-tools:animator-2026");
 
-    await expectAsync(host.getModel().runAction("launcher:open-current")).toBeRejectedWithError(
+    await expectAsync(host.getModel().confirmSelection()).toBeRejectedWithError(
       "SOFiSTiK refused to start",
     );
 
