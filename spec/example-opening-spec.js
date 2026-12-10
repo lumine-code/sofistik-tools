@@ -3,13 +3,13 @@ const os = require("node:os");
 const path = require("node:path");
 
 describe("SOFiSTiK example opening actions", () => {
-  let list, directory, item, active, registrations;
+  let runtime, list, directory, item, registrations;
 
   beforeEach(async () => {
     jasmine.useRealClock();
     jasmine.attachToDOM(lumine.workspace.getElement());
     const pack = await lumine.packages.activatePackage("sofistik-tools");
-    const ExampleList = require(path.join(pack.path, "lib", "example-list"));
+    runtime = await pack.mainModule.ensureRuntime();
     directory = fs.mkdtempSync(path.join(os.tmpdir(), "sofistik-example-actions-"));
     item = {
       fileName: "example.dat",
@@ -19,9 +19,8 @@ describe("SOFiSTiK example opening actions", () => {
       text: "example.dat ASE",
     };
     fs.writeFileSync(item.filePath, "+PROG ASE\nEND\n");
-    active = true;
     registrations = [];
-    list = new ExampleList({ isActive: () => active });
+    list = runtime.exampleList;
     spyOn(list, "loadItems").and.resolveTo([item]);
     list.ensureSelectList();
     await list.selectListHost.show();
@@ -29,11 +28,19 @@ describe("SOFiSTiK example opening actions", () => {
 
   afterEach(async () => {
     for (const registration of registrations) registration.dispose();
-    await list.destroy();
     await lumine.packages.deactivatePackage("sofistik-tools");
     await lumine.workspace.discardEditorWindows();
     fs.rmSync(directory, { recursive: true, force: true });
   });
+
+  function provideLauncher(open) {
+    const lease = lumine.packages.serviceHub.provide("launcher", "1.0.0", {
+      open,
+      create: async () => {},
+    });
+    registrations.push(lease);
+    return lease;
+  }
 
   for (const pending of [false, true]) {
     it(`uses the configured ${pending ? "pending" : "permanent"} default opening`, async () => {
@@ -75,15 +82,57 @@ describe("SOFiSTiK example opening actions", () => {
     expect(list.openingPane.getActiveItem().getText()).toBe("Opened by the example viewer");
   });
 
-  it("passes the selected path and captured pane to Launcher", async () => {
-    const dispatch = spyOn(lumine.commands, "dispatch").and.resolveTo(true);
+  it("passes the selected path and captured pane to Launcher even when Launcher cancels", async () => {
+    const open = jasmine.createSpy("open Launcher").and.resolveTo(undefined);
+    provideLauncher(open);
+    const pane = list.openingPane;
+    pane.splitRight().activate();
+
+    const result = await list.selectList.runAction("sofistik-tools:open-example-with");
+
+    expect(open).toHaveBeenCalledOnceWith({ path: item.filePath, pane });
+    expect(result.status).toBe("success");
+    expect(list.selectListHost.isVisible()).toBe(false);
+  });
+
+  it("passes the captured pane from a detached editor window to Launcher", async () => {
+    const open = jasmine.createSpy("open Launcher").and.resolveTo();
+    provideLauncher(open);
+    const extra = await lumine.workspace.openEditorWindow({ show: false });
+    const detachedList = runtime.listsForWindow(extra).exampleList;
+    spyOn(detachedList, "loadItems").and.resolveTo([item]);
+    await detachedList.ensureSelectList().show();
+
+    await detachedList.selectList.runAction("sofistik-tools:open-example-with");
+
+    expect(open).toHaveBeenCalledOnceWith({
+      path: item.filePath,
+      pane: extra.getEditorContainer().getActivePane(),
+    });
+  });
+
+  it("uses replacements and reports a missing Launcher service without activating a package", async () => {
+    await lumine.packages.deactivatePackage("launcher");
+    const activate = spyOn(lumine.packages, "activatePackage").and.callThrough();
+    const dispatch = spyOn(lumine.commands, "dispatch").and.callThrough();
+    const first = jasmine.createSpy("first Launcher").and.resolveTo();
+    const replacement = jasmine.createSpy("replacement Launcher").and.resolveTo();
+    const firstLease = provideLauncher(first);
+    const request = { path: item.filePath, pane: list.openingPane };
 
     await list.performAction("choose-opener", { item });
+    const replacementLease = provideLauncher(replacement);
+    firstLease.dispose();
+    await list.performAction("choose-opener", { item });
+    replacementLease.dispose();
 
-    expect(dispatch).toHaveBeenCalledOnceWith(list.window.getElement(), "launcher:open", {
-      path: item.filePath,
-      pane: list.openingPane,
-    });
+    expect(first).toHaveBeenCalledOnceWith(request);
+    expect(replacement).toHaveBeenCalledOnceWith(request);
+    await expectAsync(list.performAction("choose-opener", { item })).toBeRejectedWithError(
+      "The Launcher package is not available.",
+    );
+    expect(activate).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it("retains the opening pane when another pane becomes active", async () => {
@@ -177,18 +226,23 @@ describe("SOFiSTiK example opening actions", () => {
     });
   }
 
-  it("keeps retired and aborted example actions from opening files", async () => {
+  it("keeps retired and aborted example actions from opening files or Launcher", async () => {
     const open = spyOn(lumine.workspace, "open").and.resolveTo();
-    active = false;
-    await list.performAction("open", { item });
-    active = true;
+    const chooseOpener = jasmine.createSpy("open Launcher").and.resolveTo();
+    provideLauncher(chooseOpener);
     const controller = new AbortController();
     controller.abort();
 
-    await expectAsync(
-      list.performAction("open", { item, signal: controller.signal }),
-    ).toBeRejected();
+    for (const mode of ["open", "choose-opener"]) {
+      await expectAsync(
+        list.performAction(mode, { item, signal: controller.signal }),
+      ).toBeRejectedWith(controller.signal.reason);
+    }
+    await lumine.packages.deactivatePackage("sofistik-tools");
+    await list.performAction("open", { item });
+    await list.performAction("choose-opener", { item });
 
     expect(open).not.toHaveBeenCalled();
+    expect(chooseOpener).not.toHaveBeenCalled();
   });
 });

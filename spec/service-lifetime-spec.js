@@ -3,7 +3,7 @@ describe("SOFiSTiK service and command lifetime", () => {
   const definitions = [
     ["tree-view.selection", "consumeTreeViewSelection", "treeView", "1.0.0"],
     ["pdf-view", "consumePdfView", "pdfViewService", "2.0.0"],
-    ["launcher", "consumeLauncher", "launcherService", "1.1.0"],
+    ["launcher", "consumeLauncher", "launcherService", "1.0.0"],
   ];
   beforeEach(async () => {
     for (const name of ["openPath", "openExternal", "openApplication", "showItemInFolder"])
@@ -74,16 +74,16 @@ describe("SOFiSTiK service and command lifetime", () => {
     providers.push(hub.provide("pdf-view", "2.0.0", current));
     expect(main.pdfViewService).toBe(current);
   });
-  it("requires the Launcher service version supporting opener overrides", async () => {
+  it("exposes Launcher 1.0.0 to the runtime until the provider is removed", async () => {
     const versions = require("../package.json").consumedServices.launcher.versions;
+    expect(versions).toEqual({ "^1.0.0": "consumeLauncher" });
     for (const [range, method] of Object.entries(versions)) {
       consumers.push(hub.consume("launcher", range, (payload) => main[method](payload)));
     }
-    providers.push(hub.provide("launcher", "1.0.0", {}));
     expect(main.launcherService).toBeNull();
 
     const current = {};
-    const provider = hub.provide("launcher", "1.1.0", current);
+    const provider = hub.provide("launcher", "1.0.0", current);
     providers.push(provider);
     const runtime = await main.ensureRuntime();
     expect(main.launcherService).toBe(current);
