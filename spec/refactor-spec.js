@@ -449,6 +449,8 @@ describe("SOFiSTiK operation boundaries", () => {
     let selected = [first];
     const edge = main.consumeTreeViewSelection({ selectedPaths: () => selected });
     const dialog = runtime.cleanCustomFilters();
+    expect(dialog.miniEditor.getPlaceholderText()).toBe("Example: *.tmp");
+    expect(dialog.inputDialog.getQuery()).toBe("");
     selected = [second];
     const cleaned = await dialog.onSelected("*.tmp");
     expect(cleaned.changed).toEqual([path.join(first, "one.tmp")]);
