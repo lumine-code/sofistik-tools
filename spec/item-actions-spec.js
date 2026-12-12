@@ -27,12 +27,11 @@ describe("sofistik-tools item actions", () => {
     }
   });
 
-  it("shows the destination example only in the empty help query", () => {
+  it("leaves the help query empty without an extra instruction line", () => {
     const list = helpList.selectList;
     expect(list.getQuery()).toBe("");
-    expect(list.getQueryEditor().getPlaceholderText()).toBe("Example: aqua:grp");
-    expect(list.getInfoMessage()).toContain("name:dest");
-    expect(list.getInfoMessage()).not.toContain("aqua:grp");
+    expect(list.getPlaceholderText()).toBe("");
+    expect(list.getInfoMessage()).toBeNull();
   });
 
   it("derives its actions from the command registrations and the keymap", async () => {
