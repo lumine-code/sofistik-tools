@@ -384,6 +384,30 @@ describe("SOFiSTiK operation boundaries", () => {
     ]);
   });
 
+  it("offers the 2027 and 2026 datasets without any installed applications", () => {
+    const releases = runtime.versionList.loadItems().map((item) => item.version);
+    expect(releases).toContain("2027");
+    expect(releases).toContain("2026");
+  });
+
+  it("uses the 2027 SLAB and 2026.8 COMPOSITE command indexes for manual navigation", async () => {
+    const latest = install("2027", ["wps.exe", "slab.pdf"]);
+    const previous = install("2026", ["wps.exe", "composite.pdf"]);
+    const editor = await openSource(
+      "model.dat",
+      "+PROG SLAB\nCHKL NO 1\nEND\n+PROG COMPOSITE\nMLAW MODE AUTO\nEND\n",
+    );
+    const viewer = spyOn(runtime, "getViewer");
+    editor.setCursorBufferPosition([1, 5]);
+    await lumine.commands.dispatch(editor.getElement(), "sofistik-tools:current-help");
+    expect(viewer).toHaveBeenCalledWith(path.join(latest, "slab.pdf"), "CHKL", true);
+
+    runtime.setVersion("2026", editor.getPath());
+    editor.setCursorBufferPosition([4, 5]);
+    await lumine.commands.dispatch(editor.getElement(), "sofistik-tools:current-help");
+    expect(viewer).toHaveBeenCalledWith(path.join(previous, "composite.pdf"), "MLAW", true);
+  });
+
   it("loads German examples for the canonical language code and snapshots item paths", async () => {
     const installPath = install("2026", [
       "wps.exe",

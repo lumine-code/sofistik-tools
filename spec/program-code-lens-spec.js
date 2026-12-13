@@ -241,6 +241,7 @@ describe("SOFiSTiK program code lenses", () => {
   });
 
   it("awaits save and runs the clicked editor and row without moving its cursor", async () => {
+    fs.writeFileSync(path.join(directory, "sofistik.def"), "SOF_VERSION=2026\n");
     const editor = await openEditor("! title\n+PROG AQUA\nEND\n+PROG ASE\nEND\n");
     editor.setCursorBufferPosition([3, 5]);
     const position = editor.getCursorBufferPosition().copy();

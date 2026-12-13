@@ -34,12 +34,14 @@ Place `sofistik.def` alongside the source, view or database files it describes. 
 For example, an adjacent definition can contain:
 
 ```text
-SOF_VERSION = 2026
+SOF_VERSION = 2027
 SOF_LANGUAGE = EN
 SOF_EDITION = professional
 ```
 
 Use `EN` or `DE` for the keyword language and `professional` or `educational` for the licensed edition. Language defaults to English and edition to professional when the adjacent definition does not specify them. These declarations are shared by the language server and the SOFiSTiK tool packages. Source-file headers are ignored when selecting the release, language and edition.
+
+Use the four-digit year even for service packs. For example, `SOF_VERSION = 2026` selects the 2026.8 command catalogue and the installed 2026 applications. When both releases are installed, Auto selects 2027.
 
 Change Version writes the chosen release beside the file that opened the picker. Auto removes only `SOF_VERSION`, retaining the other declarations, comments, encoding marker and newline convention. The picker includes installed releases, available datasets and the currently declared release, including a release that is not installed.
 
@@ -72,6 +74,8 @@ Program commands switch `+` and `-` prefixed PROG, SYS and APPLY directives whil
 Current Help uses the nearest PROG module and opens its manual at the top of the page containing the nearest recognized command. In a headerless SOFiSTiK include fragment, it uses the selected grammar's module and searches from the start of the buffer. The filename-to-module mapping is listed under [Include files](#include-files). An explicit PROG or `$PROG` header overrides that initial module; SYS and APPLY clear it, while END preserves it. Separate Help uses the same context in a separate viewer. Manual selection prefers the declared language, then an unsuffixed manual, then the other language. A search query such as `aqua:grp` selects a named destination. Open In and Open Help With's PDF viewer choice use the same page-top navigation. Open Help With also offers other registered openers with the ordinary named-destination fragment; its PDF service choice stays in the current window. Manual and example rows retain their own absolute paths, so switching projects cannot redirect an already selected row.
 
 Reindex Manuals and Reindex Examples refresh the selected installation. Pending indexing stops when the package is deactivated. A later invocation can select a different installation without reusing the previous project's rows.
+
+With SOFiSTiK 2027 selected, search for `slab:chkl` to open the SLAB manual at the check line record. In 2026.8, `composite:mlaw` opens the COMPOSITE manual at the material law record.
 
 ## Program outline
 
@@ -116,7 +120,7 @@ The language grammar supplies ordinary syntax colors. Record separators (`;`) us
 
 ## Live linting
 
-The SOFiSTiK language server expands CADINP preprocessor input in memory and runs static checks after a 100 ms pause in changes. Existing diagnostic markers remain visible until a complete current report replaces them, including all pending callers of shared include files. Opening or saving starts analysis immediately. A persistent worker keeps completion available, reuses unchanged program analysis and validates open include buffers ahead of disk copies. Navigation and preprocessing resolve relative include names beside the including source and use the same open-buffer precedence. It checks ordered `LET` and `STO` declarations and 123 verified ERR-derived rule families with exact release and EN/DE bindings. The audit covers all 61 distinct local catalogue resources across 2018, 2020 and 2022–2026; modules with only CDB-dependent or calculation-dependent conditions retain general language checks. The server does not evaluate runtime CADINP expressions or execute calculation programs.
+The SOFiSTiK language server expands CADINP preprocessor input in memory and runs static checks after a 100 ms pause in changes. Existing diagnostic markers remain visible until a complete current report replaces them, including all pending callers of shared include files. Opening or saving starts analysis immediately. A persistent worker keeps completion available, reuses unchanged program analysis and validates open include buffers ahead of disk copies. Navigation and preprocessing resolve relative include names beside the including source and use the same open-buffer precedence. The server checks ordered `LET` and `STO` declarations and applies ERR-derived rules verified for the selected release and language. Modules with only CDB-dependent or calculation-dependent conditions retain general language checks. The server does not evaluate runtime CADINP expressions or execute calculation programs.
 
 Findings point to the offending variable, invalid literal value or record in the original source, including included files. A substituted value points to its complete `$(...)` use and links the definitions used during expansion. A reusable block points to the failing invocation and links the precise body location. Original program headers retain their suppression scope without appearing as boilerplate related links. Inactive `#IF` branches produce no program findings. Intermediate `END` input blocks remain inside their program; local declarations reset at a new `PROG`, while known `STO` exports remain available.
 
