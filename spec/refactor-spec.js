@@ -390,7 +390,7 @@ describe("SOFiSTiK operation boundaries", () => {
     expect(releases).toContain("2026");
   });
 
-  it("uses the 2027 SLAB and 2026.8 COMPOSITE command indexes for manual navigation", async () => {
+  it("uses the 2027 SLAB and 2026 COMPOSITE command indexes for manual navigation", async () => {
     const latest = install("2027", ["wps.exe", "slab.pdf"]);
     const previous = install("2026", ["wps.exe", "composite.pdf"]);
     const editor = await openSource(

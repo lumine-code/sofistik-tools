@@ -41,7 +41,7 @@ SOF_EDITION = professional
 
 Use `EN` or `DE` for the keyword language and `professional` or `educational` for the licensed edition. Language defaults to English and edition to professional when the adjacent definition does not specify them. These declarations are shared by the language server and the SOFiSTiK tool packages. Source-file headers are ignored when selecting the release, language and edition.
 
-Use the four-digit year even for service packs. For example, `SOF_VERSION = 2026` selects the 2026.8 command catalogue and the installed 2026 applications. When both releases are installed, Auto selects 2027.
+Use the four-digit year to select the command catalogue and installed applications. With 2026 and 2027 installed, Auto selects 2027. Set `SOF_VERSION = 2026` to use the earlier release.
 
 Change Version writes the chosen release beside the file that opened the picker. Auto removes only `SOF_VERSION`, retaining the other declarations, comments, encoding marker and newline convention. The picker includes installed releases, available datasets and the currently declared release, including a release that is not installed.
 
@@ -75,7 +75,7 @@ Current Help uses the nearest PROG module and opens its manual at the top of the
 
 Reindex Manuals and Reindex Examples refresh the selected installation. Pending indexing stops when the package is deactivated. A later invocation can select a different installation without reusing the previous project's rows.
 
-With SOFiSTiK 2027 selected, search for `slab:chkl` to open the SLAB manual at the check line record. In 2026.8, `composite:mlaw` opens the COMPOSITE manual at the material law record.
+With SOFiSTiK 2027 selected, search for `slab:chkl` to open the SLAB manual at the check line record. In 2026, `composite:mlaw` opens the COMPOSITE manual at the material law record.
 
 ## Program outline
 
