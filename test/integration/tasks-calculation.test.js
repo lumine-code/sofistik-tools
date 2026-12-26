@@ -1,15 +1,16 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { EventEmitter } = require("node:events");
 const childProcess = require("node:child_process");
-const { editorContext } = require("../lib/command-context");
+const { editorContext } = require("../../lib/command-context");
 
 describe("SOFiSTiK SPS and Tasks output reservations", () => {
   let directory, source, output, main, editor, runtime, children, service, spawn;
 
-  beforeEach(async () => {
-    jasmine.useRealClock();
+  beforeEach(async (t) => {
     directory = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "sofistik-tasks-")));
     source = path.join(directory, "fixture.dat");
     output = path.join(directory, "fixture.cdb");
@@ -26,17 +27,18 @@ describe("SOFiSTiK SPS and Tasks output reservations", () => {
     children = [];
     const executable = path.join(directory, "sps.exe");
     const nativeSpawn = childProcess.spawn;
-    spawn = jasmine.createSpy("start SPS").and.callFake(() => {
+    spawn = t.mock.fn(() => {
       const child = new EventEmitter();
       child.kill = () => child.emit("close", null, "SIGTERM");
       children.push(child);
       return child;
     });
-    spyOn(childProcess, "spawn").and.callFake((command, ...args) =>
+    t.mock.method(childProcess, "spawn", (command, ...args) =>
       command === executable ? spawn(command, ...args) : nativeSpawn(command, ...args),
     );
-    spyOn(runtime, "resolveEnvironment").and.returnValue({ version: 2026 });
-    spyOn(runtime, "getApplicationPath").and.returnValue(executable);
+    const environmentStub = { version: 2026 };
+    t.mock.method(runtime, "resolveEnvironment", () => environmentStub);
+    t.mock.method(runtime, "getApplicationPath", () => executable);
   });
 
   afterEach(async () => {
@@ -79,24 +81,27 @@ describe("SOFiSTiK SPS and Tasks output reservations", () => {
       "the SPS process to start",
     );
     if (!children.length) throw new Error(job.error?.message ?? `SPS settled as ${job.state}.`);
-    expect(job.state).toBe("running");
-    expect(spawn.calls.argsFor(0)[1]).toEqual([source]);
+    assert.equal(job.state, "running");
+    assert.deepEqual(spawn.mock.calls[0].arguments[1], [source]);
     fs.writeFileSync(output, "example result");
 
     await calculate();
-    expect(service.getJob(target)).toBe(job);
-    expect(spawn).toHaveBeenCalledTimes(1);
+    assert.equal(service.getJob(target), job);
+    assert.equal(spawn.mock.callCount(), 1);
     let cleaned = false;
     const cleanup = runtime.cleanByPaths([directory], { level: 3 }).then((result) => {
       cleaned = true;
       return result;
     });
     await timeoutPromise(200);
-    expect(cleaned).toBeFalse();
-    expect(fs.existsSync(output)).toBeTrue();
+    assert.equal(cleaned, false);
+    assert.equal(fs.existsSync(output), true);
     children[0].emit("close", 0, null);
-    expect((await job.completion).artifacts).toContain(jasmine.objectContaining({ path: output }));
-    expect((await cleanup).changed).toEqual([output]);
-    expect(fs.existsSync(output)).toBeFalse();
+    assert.equal(
+      (await job.completion).artifacts.some((artifact) => artifact.path === output),
+      true,
+    );
+    assert.deepEqual((await cleanup).changed, [output]);
+    assert.equal(fs.existsSync(output), false);
   });
 });

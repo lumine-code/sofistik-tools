@@ -45,7 +45,7 @@ jobs:
         run: npm pack --dry-run
 
   integration:
-    # Run the Jasmine spec suite inside a real Lumine build; the specs exercise
+    # Run the integration tests inside a real Lumine build; the specs exercise
     # the editor runtime (text editors, modal panels, and command dispatch).
     name: Lumine integration specs on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -61,7 +61,6 @@ jobs:
       run:
         shell: bash
     env:
-      LUMINE_JASMINE_REPORTER: list
       LUMINE_DISABLE_SHELLING_OUT_FOR_ENVIRONMENT: "true"
       LUMINE_HOME: ${{ github.workspace }}/sofistik-tools-spec-home
       HOME: ${{ github.workspace }}/sofistik-tools-spec-home
@@ -112,12 +111,12 @@ jobs:
       - name: Install spec dependency packages
         working-directory: lumine
         run: node script/install-spec-packages.js --package ../sofistik-tools --home "$RUNNER_TEMP/lumine-home" --github-env "$GITHUB_ENV"
-      - name: Run the Jasmine spec suite
+      - name: Run the integration tests
         working-directory: lumine
         timeout-minutes: 20
         run: |
           if [[ "$RUNNER_OS" == "Linux" ]]; then
-            xvfb-run --auto-servernum npm start -- --test ../sofistik-tools/spec
+            xvfb-run --auto-servernum node script/test-renderer.js ../sofistik-tools/test/integration
           else
-            npm start -- --test ../sofistik-tools/spec
+            node script/test-renderer.js ../sofistik-tools/test/integration
           fi

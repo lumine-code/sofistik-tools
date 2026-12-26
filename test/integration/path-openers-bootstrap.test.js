@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -5,14 +7,13 @@ const { createRequire } = require("node:module");
 
 describe("SOFiSTiK path opener discovery ownership", () => {
   let pack, main, directory, discoveryCallback, previousDependencyModules;
-  const dependency = path.join(__dirname, "../node_modules/@lumine-code/sofistik-context");
+  const dependency = path.join(__dirname, "../../node_modules/@lumine-code/sofistik-context");
   const dependencyModules = () =>
     Object.values(require.cache).filter(
       (entry) =>
         typeof entry?.filename === "string" && entry.filename.startsWith(dependency + path.sep),
     );
-  beforeEach(async () => {
-    jasmine.useRealClock();
+  beforeEach(async (t) => {
     if (lumine.packages.isPackageLoaded("sofistik-tools"))
       await lumine.packages.unloadPackage("sofistik-tools");
     previousDependencyModules = dependencyModules();
@@ -20,7 +21,7 @@ describe("SOFiSTiK path opener discovery ownership", () => {
       fs.mkdtempSync(path.join(os.tmpdir(), "sofistik-discovery-")),
     );
     const onWillResolve = lumine.workspace.onWillResolvePathOpeners.bind(lumine.workspace);
-    spyOn(lumine.workspace, "onWillResolvePathOpeners").and.callFake((callback) => {
+    t.mock.method(lumine.workspace, "onWillResolvePathOpeners", (callback) => {
       discoveryCallback = callback;
       return onWillResolve(callback);
     });
@@ -44,7 +45,7 @@ describe("SOFiSTiK path opener discovery ownership", () => {
     });
   });
 
-  function fixture() {
+  function fixture(t) {
     const currentRequire = createRequire(path.join(pack.path, "package.json"));
     const Openers = currentRequire("./lib/path-openers");
     const { SofistikContextResolver } = currentRequire("@lumine-code/sofistik-context");
@@ -53,9 +54,9 @@ describe("SOFiSTiK path opener discovery ownership", () => {
     fs.mkdirSync(install, { recursive: true });
     for (const name of ["wps.exe", "animator.exe"]) fs.writeFileSync(path.join(install, name), "");
     const resolver = new SofistikContextResolver({ root });
-    const discover = spyOn(resolver, "getInstalledVersions").and.callThrough();
+    const discover = t.mock.method(resolver, "getInstalledVersions");
     const factory = () => new Openers(main, { resolver });
-    const create = spyOn(main, "createPathOpeners").and.callFake(factory);
+    const create = t.mock.method(main, "createPathOpeners", factory);
     return { resolver, discover, create, factory };
   }
 
@@ -65,94 +66,117 @@ describe("SOFiSTiK path opener discovery ownership", () => {
       .getAvailablePathOpeners(modelPath(), { pathKind: "file" })
       .filter(({ id }) => id.startsWith("sofistik-tools:"));
 
-  it("keeps the resolver and application registrations absent for unrelated paths and directories", () => {
+  it("keeps the resolver and application registrations absent for unrelated paths and directories", (t) => {
     const modulePath = path.join(pack.path, "lib/path-openers.js");
     const loaded = () =>
       Object.values(require.cache).filter((entry) => typeof entry?.filename === "string");
-    const create = spyOn(main, "createPathOpeners").and.callThrough();
-    expect(loaded().some(({ filename }) => filename === modulePath)).toBe(false);
-    expect(dependencyModules().length).toBe(previousDependencyModules.length);
+    const create = t.mock.method(main, "createPathOpeners");
+    assert.equal(
+      loaded().some(({ filename }) => filename === modulePath),
+      false,
+    );
+    assert.equal(dependencyModules().length, previousDependencyModules.length);
     for (const entry of dependencyModules())
-      expect(previousDependencyModules.includes(entry)).withContext(entry.filename).toBe(true);
+      assert.equal(previousDependencyModules.includes(entry), true, entry.filename);
     for (const extension of [".js", ".md", ".py"])
       lumine.workspace.getAvailablePathOpeners(path.join(directory, "file" + extension), {
         pathKind: "file",
       });
     lumine.workspace.getAvailablePathOpeners(modelPath(), { pathKind: "directory" });
-    expect(create).not.toHaveBeenCalled();
-    expect(main.pathOpeners).toBeNull();
-    expect(loaded().some(({ filename }) => filename === modulePath)).toBe(false);
-    expect(dependencyModules().length).toBe(previousDependencyModules.length);
+    assert.equal(create.mock.callCount(), 0);
+    assert.equal(main.pathOpeners, null);
+    assert.equal(
+      loaded().some(({ filename }) => filename === modulePath),
+      false,
+    );
+    assert.equal(dependencyModules().length, previousDependencyModules.length);
     for (const entry of dependencyModules())
-      expect(previousDependencyModules.includes(entry)).withContext(entry.filename).toBe(true);
+      assert.equal(previousDependencyModules.includes(entry), true, entry.filename);
   });
 
-  it("discovers installed choices synchronously once at the first matching query", () => {
-    const { discover, create } = fixture();
-    expect(discover).not.toHaveBeenCalled();
-    expect(choices().map(({ label }) => label)).toEqual(["Animator 2026"]);
-    expect(choices().map(({ id }) => id)).toEqual(["sofistik-tools:animator-2026"]);
-    expect(discover).toHaveBeenCalledTimes(1);
-    expect(create).toHaveBeenCalledTimes(1);
-    expect(main.runtime).toBeNull();
+  it("discovers installed choices synchronously once at the first matching query", (t) => {
+    const { discover, create } = fixture(t);
+    assert.equal(discover.mock.callCount(), 0);
+    assert.deepEqual(
+      choices().map(({ label }) => label),
+      ["Animator 2026"],
+    );
+    assert.deepEqual(
+      choices().map(({ id }) => id),
+      ["sofistik-tools:animator-2026"],
+    );
+    assert.equal(discover.mock.callCount(), 1);
+    assert.equal(create.mock.callCount(), 1);
+    assert.equal(main.runtime, null);
   });
 
-  it("supports an explicit version ID before any chooser has enumerated the registry", () => {
-    const { discover } = fixture();
+  it("supports an explicit version ID before any chooser has enumerated the registry", (t) => {
+    const { discover } = fixture(t);
     const opener = lumine.workspace.resolvePathOpener(modelPath(), {
       opener: "sofistik-tools:animator-2026",
       pathKind: "file",
     });
-    expect(opener.id).toBe("sofistik-tools:animator-2026");
-    expect(discover).toHaveBeenCalledTimes(1);
-    expect(main.runtime).toBeNull();
+    assert.equal(opener.id, "sofistik-tools:animator-2026");
+    assert.equal(discover.mock.callCount(), 1);
+    assert.equal(main.runtime, null);
   });
 
-  it("does not repeat discovery when a resolver reenters opener enumeration", () => {
-    const { resolver, create } = fixture();
+  it("does not repeat discovery when a resolver reenters opener enumeration", (t) => {
+    const { resolver, create } = fixture(t);
     const resolve = resolver.resolve.bind(resolver);
-    spyOn(resolver, "resolve").and.callFake((context) => {
+    t.mock.method(resolver, "resolve", (context) => {
       choices();
       return resolve(context);
     });
-    expect(choices().map(({ label }) => label)).toEqual(["Animator 2026"]);
-    expect(create).toHaveBeenCalledTimes(1);
+    assert.deepEqual(
+      choices().map(({ label }) => label),
+      ["Animator 2026"],
+    );
+    assert.equal(create.mock.callCount(), 1);
   });
 
-  it("permits a clean retry after a failed discovery", () => {
-    const { create, factory } = fixture();
-    create.and.throwError("SOFiSTiK discovery failed");
-    expect(() => choices()).toThrowError("SOFiSTiK discovery failed");
-    expect(main.pathOpeners).toBeNull();
-    create.and.callFake(factory);
-    expect(choices().map(({ label }) => label)).toEqual(["Animator 2026"]);
-    expect(main.pathOpeners).not.toBeNull();
+  it("permits a clean retry after a failed discovery", (t) => {
+    const { create, factory } = fixture(t);
+    create.mock.mockImplementation(() => {
+      throw new Error("SOFiSTiK discovery failed");
+    });
+    assert.throws(
+      () => choices(),
+      (error) => error instanceof Error && error.message === "SOFiSTiK discovery failed",
+    );
+    assert.equal(main.pathOpeners, null);
+    create.mock.mockImplementation(factory);
+    assert.deepEqual(
+      choices().map(({ label }) => label),
+      ["Animator 2026"],
+    );
+    assert.notEqual(main.pathOpeners, null);
   });
 
-  it("retires a registration returned after discovery deactivates its owner", () => {
-    fixture();
+  it("retires a registration returned after discovery deactivates its owner", (t) => {
+    fixture(t);
     const add = lumine.workspace.addPathOpener.bind(lumine.workspace);
     let returned;
-    spyOn(lumine.workspace, "addPathOpener").and.callFake((descriptor) => {
+    t.mock.method(lumine.workspace, "addPathOpener", (descriptor) => {
       const lease = add(descriptor);
-      returned = spyOn(lease, "dispose").and.callThrough();
+      returned = t.mock.method(lease, "dispose");
       main.deactivate();
       return lease;
     });
-    expect(choices()).toEqual([]);
-    expect(returned).toHaveBeenCalledTimes(1);
-    expect(main.pathOpeners).toBeNull();
-    expect(main.runtime).toBeNull();
+    assert.deepEqual(choices(), []);
+    assert.equal(returned.mock.callCount(), 1);
+    assert.equal(main.pathOpeners, null);
+    assert.equal(main.runtime, null);
   });
 
-  it("does not let an old discovery callback create a later activation's openers", async () => {
+  it("does not let an old discovery callback create a later activation's openers", async (t) => {
     const previousCallback = discoveryCallback;
     await lumine.packages.deactivatePackage("sofistik-tools");
     pack = await lumine.packages.activatePackage("sofistik-tools");
     main = pack.mainModule;
-    const create = spyOn(main, "createPathOpeners").and.callThrough();
+    const create = t.mock.method(main, "createPathOpeners");
     previousCallback({ uri: modelPath(), options: { pathKind: "file" } });
-    expect(create).not.toHaveBeenCalled();
-    expect(main.pathOpeners).toBeNull();
+    assert.equal(create.mock.callCount(), 0);
+    assert.equal(main.pathOpeners, null);
   });
 });

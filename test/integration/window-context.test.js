@@ -1,14 +1,15 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("SOFiSTiK pickers in editor windows", () => {
   beforeEach(async () => {
-    jasmine.useRealClock();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     await lumine.packages.activatePackage("sofistik-tools");
   });
   afterEach(async () => {
     await lumine.packages.deactivatePackage("sofistik-tools");
     await lumine.workspace.discardEditorWindows();
   });
-  it("keeps release choices and file targets in their captured windows", async () => {
+  it("keeps release choices and file targets in their captured windows", async (t) => {
     const workspace = lumine.workspace;
     await workspace.open();
     const extra = await workspace.openEditorWindow({ show: false });
@@ -19,17 +20,19 @@ describe("SOFiSTiK pickers in editor windows", () => {
     const local = runtime.versionList;
     const remote = runtime.listsForWindow(extra).versionList;
     const item = { version: "2026", filePath: "captured.def" };
-    spyOn(local, "loadItems").and.returnValue([item]);
-    spyOn(remote, "loadItems").and.returnValue([item]);
+    const localChoices = [item];
+    t.mock.method(local, "loadItems", () => localChoices);
+    const remoteChoices = [item];
+    t.mock.method(remote, "loadItems", () => remoteChoices);
     await local.ensureSelectList().show();
     await remote.ensureSelectList().show();
-    expect(local.selectListHost.isVisible()).toBe(true);
-    expect(remote.selectList.getElement().ownerDocument).toBe(extra.getDocument());
+    assert.equal(local.selectListHost.isVisible(), true);
+    assert.equal(remote.selectList.getElement().ownerDocument, extra.getDocument());
     await local.selectList.setQuery("local");
     await remote.selectList.setQuery("remote");
-    expect(local.selectList.getQuery()).toBe("local");
-    expect(runtime.operation({ window: extra, editor: second }).versionList).toBe(remote);
+    assert.equal(local.selectList.getQuery(), "local");
+    assert.equal(runtime.operation({ window: extra, editor: second }).versionList, remote);
     await workspace.attachWindow(extra);
-    expect(runtime.windowLists.has(extra)).toBe(false);
+    assert.equal(runtime.windowLists.has(extra), false);
   });
 });

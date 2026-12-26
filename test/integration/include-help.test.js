@@ -1,3 +1,6 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
+const { isDeepStrictEqual } = require("node:util");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -37,19 +40,21 @@ describe("SOFiSTiK include help", () => {
   }
 
   function calls() {
-    return runtime.getViewer.calls.allArgs().map(([filePath, destination, reuse]) => ({
-      manual: path.basename(filePath),
-      destination,
-      reuse,
-    }));
+    return runtime.getViewer.mock.calls
+      .map((call) => call.arguments)
+      .map(([filePath, destination, reuse]) => ({
+        manual: path.basename(filePath),
+        destination,
+        reuse,
+      }));
   }
 
-  beforeEach(async () => {
+  beforeEach(async (t) => {
     editors = [];
     directory = fs.mkdtempSync(path.join(os.tmpdir(), "sofistik-include-help-"));
     workspaceElement = lumine.views.getView(lumine.workspace);
-    jasmine.attachToDOM(workspaceElement);
-    await lumine.packages.activatePackage(path.join(__dirname, "..", "..", "language-sofistik"));
+    globalThis.attachToDOM(workspaceElement);
+    await lumine.packages.activatePackage(path.join(__dirname, "../..", "..", "language-sofistik"));
     const pack = await lumine.packages.activatePackage("sofistik-tools");
     runtime = await pack.mainModule.ensureRuntime();
     runtime.environmentProvider = {
@@ -61,8 +66,8 @@ describe("SOFiSTiK include help", () => {
     for (const module of Object.keys(MODULES)) {
       fs.writeFileSync(path.join(directory, `${module.toLowerCase()}_1.pdf`), "manual");
     }
-    spyOn(runtime, "getSofPath").and.returnValue(directory);
-    spyOn(runtime, "getViewer");
+    t.mock.method(runtime, "getSofPath", () => directory);
+    t.mock.method(runtime, "getViewer", () => {});
   });
 
   afterEach(async () => {
@@ -82,24 +87,27 @@ describe("SOFiSTiK include help", () => {
 
     it(`dispatches both help commands for ${filename} without a PROG header`, async () => {
       const editor = await openSource(filename, `${command} 1\n`);
-      expect(editor.getGrammar().scopeName).toBe(`source.sofistik.include.${module.toLowerCase()}`);
+      assert.equal(
+        editor.getGrammar().scopeName,
+        `source.sofistik.include.${module.toLowerCase()}`,
+      );
       editor.setCursorBufferPosition([0, Infinity]);
       const element = lumine.views.getView(editor);
 
       await lumine.commands.dispatch(element, "sofistik-tools:current-help");
       await lumine.commands.dispatch(element, "sofistik-tools:separately-help");
 
-      expect(calls()).toEqual([
+      assert.deepEqual(calls(), [
         { manual: `${module.toLowerCase()}_1.pdf`, destination: command, reuse: true },
         { manual: `${module.toLowerCase()}_1.pdf`, destination: command, reuse: false },
       ]);
     });
 
-    it(`resolves F6 and Alt-F6 in ${filename} without calculation bindings`, async () => {
+    it(`resolves F6 and Alt-F6 in ${filename} without calculation bindings`, async (t) => {
       const editor = await openSource(filename, `${command} 1\n`);
       editor.setCursorBufferPosition([0, Infinity]);
       const target = lumine.views.getView(editor);
-      const help = spyOn(runtime, "currentHelp").and.callThrough();
+      const help = t.mock.method(runtime, "currentHelp");
       for (const [index, altKey] of [false, true].entries()) {
         const event = new KeyboardEvent("keydown", {
           key: "F6",
@@ -110,21 +118,22 @@ describe("SOFiSTiK include help", () => {
         });
         Object.defineProperty(event, "target", { value: target });
         lumine.keymaps.handleKeyboardEvent(event);
-        expect(help).toHaveBeenCalledTimes(index + 1);
-        const call = help.calls.mostRecent();
-        expect(call.args).toEqual([index + 1]);
-        expect(call.returnValue).toEqual(jasmine.any(Promise));
-        await call.returnValue;
+        assert.equal(help.mock.callCount(), index + 1);
+        const call = help.mock.calls.at(-1);
+        assert.deepEqual(call.arguments, [index + 1]);
+        assert.ok(call.result instanceof Promise);
+        await call.result;
       }
-      expect(help).toHaveBeenCalledTimes(2);
+      assert.equal(help.mock.callCount(), 2);
 
-      expect(calls()).toEqual([
+      assert.deepEqual(calls(), [
         { manual: `${module.toLowerCase()}_1.pdf`, destination: command, reuse: true },
         { manual: `${module.toLowerCase()}_1.pdf`, destination: command, reuse: false },
       ]);
-      expect(
+      assert.deepEqual(
         lumine.keymaps.findKeyBindings({ target, command: "sofistik-tools:calculation-wps" }),
-      ).toEqual([]);
+        [],
+      );
     });
   }
 
@@ -135,7 +144,7 @@ describe("SOFiSTiK include help", () => {
 
       await runtime.currentHelp(1);
 
-      expect(calls()).toEqual([{ manual: "sofiload_1.pdf", destination: "LC", reuse: true }]);
+      assert.deepEqual(calls(), [{ manual: "sofiload_1.pdf", destination: "LC", reuse: true }]);
     });
   }
 
@@ -145,31 +154,39 @@ describe("SOFiSTiK include help", () => {
 
     await runtime.currentHelp(1);
 
-    expect(calls()).toEqual([{ manual: "sofiload_1.pdf", destination: null, reuse: true }]);
+    assert.deepEqual(calls(), [{ manual: "sofiload_1.pdf", destination: null, reuse: true }]);
   });
 
   for (const directive of ["SYS echo test", "APPLY other.dat", "+PROG", "$PROG $(module)"]) {
-    it(`does not reuse the include module after ${directive}`, async () => {
+    it(`does not reuse the include module after ${directive}`, async (t) => {
       const editor = await openSource("aqa.include", `CONC 1\nEND\n${directive}\nCONC 2\n`);
       editor.setCursorBufferPosition([3, Infinity]);
-      const warning = spyOn(lumine.notifications, "addWarning");
+      const warning = t.mock.method(lumine.notifications, "addWarning", () => {});
 
       await runtime.currentHelp(1);
 
-      expect(runtime.getViewer).not.toHaveBeenCalled();
-      expect(warning).toHaveBeenCalledWith("No applicable SOFiSTiK module above the cursor");
+      assert.equal(runtime.getViewer.mock.callCount(), 0);
+      assert.ok(
+        warning.mock.calls.some((call) =>
+          isDeepStrictEqual(call.arguments, ["No applicable SOFiSTiK module above the cursor"]),
+        ),
+      );
     });
   }
 
-  it("does not replace an unknown explicit module with the include module", async () => {
+  it("does not replace an unknown explicit module with the include module", async (t) => {
     const editor = await openSource("aqa.include", "+PROG UNKNOWN\nEND\nCONC 1\n");
     editor.setCursorBufferPosition([2, Infinity]);
-    const warning = spyOn(lumine.notifications, "addWarning");
+    const warning = t.mock.method(lumine.notifications, "addWarning", () => {});
 
     await runtime.currentHelp(1);
 
-    expect(runtime.getViewer).not.toHaveBeenCalled();
-    expect(warning).toHaveBeenCalledWith('Cannot find the manual for program "UNKNOWN"');
+    assert.equal(runtime.getViewer.mock.callCount(), 0);
+    assert.ok(
+      warning.mock.calls.some((call) =>
+        isDeepStrictEqual(call.arguments, ['Cannot find the manual for program "UNKNOWN"']),
+      ),
+    );
   });
 
   it("keeps the initial module across repeated END records and CHAPTER headings", async () => {
@@ -178,7 +195,7 @@ describe("SOFiSTiK include help", () => {
 
     await runtime.currentHelp(1);
 
-    expect(calls()).toEqual([{ manual: "aqua_1.pdf", destination: "CONC", reuse: true }]);
+    assert.deepEqual(calls(), [{ manual: "aqua_1.pdf", destination: "CONC", reuse: true }]);
   });
 
   it("ignores directives and commands in comments and quoted prose", async () => {
@@ -190,7 +207,7 @@ describe("SOFiSTiK include help", () => {
 
     await runtime.currentHelp(1);
 
-    expect(calls()).toEqual([{ manual: "aqua_1.pdf", destination: "CONC", reuse: true }]);
+    assert.deepEqual(calls(), [{ manual: "aqua_1.pdf", destination: "CONC", reuse: true }]);
   });
 
   it("uses the macro's PROG and recognizes the command across the whole cursor line", async () => {
@@ -212,7 +229,8 @@ describe("SOFiSTiK include help", () => {
       await lumine.commands.dispatch(element, "sofistik-tools:current-help");
     }
 
-    expect(calls()).toEqual(
+    assert.deepEqual(
+      calls(),
       positions.map(() => ({ manual: "aqb_1.pdf", destination: "NSTR", reuse: true })),
     );
   });
@@ -226,7 +244,8 @@ describe("SOFiSTiK include help", () => {
       await runtime.currentHelp(1);
     }
 
-    expect(calls()).toEqual(
+    assert.deepEqual(
+      calls(),
       ["COMB", "COMB", "COMB", "NSTR"].map((destination) => ({
         manual: "aqb_1.pdf",
         destination,
@@ -235,17 +254,17 @@ describe("SOFiSTiK include help", () => {
     );
   });
 
-  it("uses the clicked source editor when another editor has focus", async () => {
+  it("uses the clicked source editor when another editor has focus", async (t) => {
     const source = await openSource("aqa.include", "CONC 1\n");
     source.setCursorBufferPosition([0, Infinity]);
     const other = await openSource("lfd.include", "LC 1\n");
     other.setCursorBufferPosition([0, Infinity]);
-    const lookup = spyOn(runtime, "resolveEnvironment").and.callThrough();
+    const lookup = t.mock.method(runtime, "resolveEnvironment");
 
     await lumine.commands.dispatch(lumine.views.getView(source), "sofistik-tools:current-help");
 
-    expect(calls()).toEqual([{ manual: "aqua_1.pdf", destination: "CONC", reuse: true }]);
-    expect(lookup.calls.mostRecent().args).toEqual([undefined, source.getPath(), source]);
+    assert.deepEqual(calls(), [{ manual: "aqua_1.pdf", destination: "CONC", reuse: true }]);
+    assert.deepEqual(lookup.mock.calls.at(-1).arguments, [undefined, source.getPath(), source]);
   });
 
   it("follows grammar selection after a file rename and subsequent source edit", async () => {
@@ -253,41 +272,45 @@ describe("SOFiSTiK include help", () => {
     editor.getBuffer().setPath(path.join(directory, "lfd.include"));
     editor.setText("LC 1\n");
     await settle(editor);
-    expect(editor.getGrammar().scopeName).toBe("source.sofistik.include.sofiload");
+    assert.equal(editor.getGrammar().scopeName, "source.sofistik.include.sofiload");
     editor.setCursorBufferPosition([0, Infinity]);
 
     await runtime.currentHelp(1);
 
-    expect(calls()).toEqual([{ manual: "sofiload_1.pdf", destination: "LC", reuse: true }]);
+    assert.deepEqual(calls(), [{ manual: "sofiload_1.pdf", destination: "LC", reuse: true }]);
   });
 
-  it("keeps calculation and program editing commands guarded on include grammars", async () => {
+  it("keeps calculation and program editing commands guarded on include grammars", async (t) => {
     const editor = await openSource("aqa.include", "+PROG AQUA\nEND\n");
-    const calculate = spyOn(runtime, "runCalc");
-    const changePrograms = spyOn(runtime, "changeProgs");
-    const warning = spyOn(lumine.notifications, "addWarning");
+    const calculate = t.mock.method(runtime, "runCalc", () => {});
+    const changePrograms = t.mock.method(runtime, "changeProgs", () => {});
+    const warning = t.mock.method(lumine.notifications, "addWarning", () => {});
     const element = lumine.views.getView(editor);
 
-    expect(lumine.commands.canDispatch(element, "sofistik-tools:calculation-wps")).toBeFalse();
-    expect(lumine.commands.canDispatch(element, "sofistik-tools:program-all-toggle")).toBeFalse();
+    assert.equal(lumine.commands.canDispatch(element, "sofistik-tools:calculation-wps"), false);
+    assert.equal(lumine.commands.canDispatch(element, "sofistik-tools:program-all-toggle"), false);
     await lumine.commands.dispatch(element, "sofistik-tools:calculation-wps");
     await lumine.commands.dispatch(element, "sofistik-tools:program-all-toggle");
 
-    expect(calculate).not.toHaveBeenCalled();
-    expect(changePrograms).not.toHaveBeenCalled();
-    expect(editor.getText()).toBe("+PROG AQUA\nEND\n");
-    expect(warning).not.toHaveBeenCalled();
+    assert.equal(calculate.mock.callCount(), 0);
+    assert.equal(changePrograms.mock.callCount(), 0);
+    assert.equal(editor.getText(), "+PROG AQUA\nEND\n");
+    assert.equal(warning.mock.callCount(), 0);
   });
 
-  it("refuses a generic include file with no declared module", async () => {
+  it("refuses a generic include file with no declared module", async (t) => {
     const editor = await openSource("other.include", "CONC 1\n");
-    expect(editor.getGrammar().scopeName).toBe("source.sofistik");
+    assert.equal(editor.getGrammar().scopeName, "source.sofistik");
     editor.setCursorBufferPosition([0, Infinity]);
-    const warning = spyOn(lumine.notifications, "addWarning");
+    const warning = t.mock.method(lumine.notifications, "addWarning", () => {});
 
     await lumine.commands.dispatch(lumine.views.getView(editor), "sofistik-tools:current-help");
 
-    expect(runtime.getViewer).not.toHaveBeenCalled();
-    expect(warning).toHaveBeenCalledWith("No applicable SOFiSTiK module above the cursor");
+    assert.equal(runtime.getViewer.mock.callCount(), 0);
+    assert.ok(
+      warning.mock.calls.some((call) =>
+        isDeepStrictEqual(call.arguments, ["No applicable SOFiSTiK module above the cursor"]),
+      ),
+    );
   });
 });

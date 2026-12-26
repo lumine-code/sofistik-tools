@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("SOFiSTiK service and command lifetime", () => {
   let main, hub, consumers, providers, extra, external;
   const definitions = [
@@ -5,16 +7,16 @@ describe("SOFiSTiK service and command lifetime", () => {
     ["pdf-view", "consumePdfView", "pdfViewService", "2.0.0"],
     ["launcher", "consumeLauncher", "launcherService", "1.0.0"],
   ];
-  beforeEach(async () => {
+  beforeEach(async (t) => {
     for (const name of ["openPath", "openExternal", "openApplication", "showItemInFolder"])
-      spyOn(lumine.shell, name).and.resolveTo();
-    spyOn(lumine.application, "openWindow").and.resolveTo();
-    spyOn(require("node:child_process"), "spawn").and.throwError(
-      "External program boundary was not controlled",
-    );
-    spyOn(require("node:child_process"), "execFileSync").and.throwError(
-      "External executable lookup was not controlled",
-    );
+      t.mock.method(lumine.shell, name, async () => {});
+    t.mock.method(lumine.application, "openWindow", async () => {});
+    t.mock.method(require("node:child_process"), "spawn", () => {
+      throw new Error("External program boundary was not controlled");
+    });
+    t.mock.method(require("node:child_process"), "execFileSync", () => {
+      throw new Error("External executable lookup was not controlled");
+    });
     external = (
       await lumine.packages.activatePackage("open-external")
     ).mainModule.provideOpenExternal();
@@ -23,7 +25,7 @@ describe("SOFiSTiK service and command lifetime", () => {
     consumers = [];
     providers = [];
     extra = [];
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
   });
   afterEach(async () => {
     for (const lease of extra) lease.dispose();
@@ -40,7 +42,7 @@ describe("SOFiSTiK service and command lifetime", () => {
       providers.push(hub.provide(name, version, payload));
       consumers.push(hub.consume(name, `^${version}`, (value) => main[method](value)));
       first.dispose();
-      expect(main[field]).toBe(payload);
+      assert.equal(main[field], payload);
     });
     it(`restores the last surviving ${name} edge in actual A-B-A order`, () => {
       consumers.push(hub.consume(name, `^${version}`, (payload) => main[method](payload)));
@@ -50,7 +52,7 @@ describe("SOFiSTiK service and command lifetime", () => {
       const newest = hub.provide(name, version, a);
       providers.push(newest);
       newest.dispose();
-      expect(main[field]).toBe(b);
+      assert.equal(main[field], b);
     });
     it(`protects the reacquired ${name} generation from an old manual lease`, async () => {
       const payload = {};
@@ -59,84 +61,84 @@ describe("SOFiSTiK service and command lifetime", () => {
       main = (await lumine.packages.activatePackage("sofistik-tools")).mainModule;
       providers.push(main[method](payload));
       old.dispose();
-      expect(main[field]).toBe(payload);
+      assert.equal(main[field], payload);
     });
   }
   it("accepts only the PDF service major declared by the package manifest", () => {
-    const versions = require("../package.json").consumedServices["pdf-view"].versions;
+    const versions = require("../../package.json").consumedServices["pdf-view"].versions;
     for (const [range, method] of Object.entries(versions)) {
       consumers.push(hub.consume("pdf-view", range, (payload) => main[method](payload)));
     }
     providers.push(hub.provide("pdf-view", "1.0.0", {}));
-    expect(main.pdfViewService).toBeNull();
+    assert.equal(main.pdfViewService, null);
 
     const current = {};
     providers.push(hub.provide("pdf-view", "2.0.0", current));
-    expect(main.pdfViewService).toBe(current);
+    assert.equal(main.pdfViewService, current);
   });
   it("exposes Launcher 1.0.0 to the runtime until the provider is removed", async () => {
-    const versions = require("../package.json").consumedServices.launcher.versions;
-    expect(versions).toEqual({ "^1.0.0": "consumeLauncher" });
+    const versions = require("../../package.json").consumedServices.launcher.versions;
+    assert.deepEqual(versions, { "^1.0.0": "consumeLauncher" });
     for (const [range, method] of Object.entries(versions)) {
       consumers.push(hub.consume("launcher", range, (payload) => main[method](payload)));
     }
-    expect(main.launcherService).toBeNull();
+    assert.equal(main.launcherService, null);
 
     const current = {};
     const provider = hub.provide("launcher", "1.0.0", current);
     providers.push(provider);
     const runtime = await main.ensureRuntime();
-    expect(main.launcherService).toBe(current);
-    expect(runtime.launcherService).toBe(current);
+    assert.equal(main.launcherService, current);
+    assert.equal(runtime.launcherService, current);
 
     provider.dispose();
-    expect(main.launcherService).toBeNull();
-    expect(runtime.launcherService).toBeNull();
+    assert.equal(main.launcherService, null);
+    assert.equal(runtime.launcherService, null);
   });
-  it("cancels an unfinished PDF help operation when its runtime is disposed", async () => {
+  it("cancels an unfinished PDF help operation when its runtime is disposed", async (t) => {
     const runtime = await main.ensureRuntime();
-    const open = jasmine.createSpy("pending PDF opening").and.callFake((filePath, { signal }) => {
+    const open = t.mock.fn((filePath, { signal }) => {
       if (!signal) return Promise.reject(new Error("Missing cancellation signal."));
       return new Promise((resolve, reject) => {
         signal.addEventListener("abort", () => reject(signal.reason), { once: true });
       });
     });
     providers.push(main.consumePdfView({ open }));
-    const activate = spyOn(lumine.packages, "activatePackage").and.callThrough();
-    const workspaceOpen = spyOn(lumine.workspace, "open").and.resolveTo();
+    const activate = t.mock.method(lumine.packages, "activatePackage");
+    const workspaceOpen = t.mock.method(lumine.workspace, "open", async () => {});
     const opening = runtime.getViewer("manual.pdf", "LC", true).then(
       () => ({ resolved: true }),
       (error) => ({ error }),
     );
 
-    expect(open).toHaveBeenCalledTimes(1);
-    const signal = open.calls.mostRecent().args[1].signal;
-    expect(signal).toBe(runtime.abortController.signal);
-    expect(signal?.aborted).toBe(false);
+    assert.equal(open.mock.callCount(), 1);
+    const signal = open.mock.calls.at(-1).arguments[1].signal;
+    assert.equal(signal, runtime.abortController.signal);
+    assert.equal(signal?.aborted, false);
 
     await lumine.packages.deactivatePackage("sofistik-tools");
 
-    expect(runtime.isActive()).toBe(false);
-    expect(signal?.aborted).toBe(true);
-    expect((await opening).error).toBe(runtime.abortController.signal.reason);
-    expect(activate).not.toHaveBeenCalled();
-    expect(workspaceOpen).not.toHaveBeenCalled();
+    assert.equal(runtime.isActive(), false);
+    assert.equal(signal?.aborted, true);
+    assert.equal((await opening).error, runtime.abortController.signal.reason);
+    assert.equal(activate.mock.callCount(), 0);
+    assert.equal(workspaceOpen.mock.callCount(), 0);
   });
-  it("does not recreate a native help picker from a copied retired Core command handler", async () => {
+  it("does not recreate a native help picker from a copied retired Core command handler", async (t) => {
     const runtime = await main.ensureRuntime();
-    spyOn(runtime, "resolveEnvironment").and.returnValue(null);
-    const create = spyOn(lumine.workspace, "addSelectList").and.callThrough();
+    t.mock.method(runtime, "resolveEnvironment", () => null);
+    const create = t.mock.method(lumine.workspace, "addSelectList");
     extra.push(
       lumine.commands.add("lumine-workspace", "sofistik-tools:toggle-help", () =>
         main.deactivate(),
       ),
     );
     await lumine.commands.dispatch(lumine.workspace.getElement(), "sofistik-tools:toggle-help");
-    expect(create).not.toHaveBeenCalled();
+    assert.equal(create.mock.callCount(), 0);
   });
-  it("does not create a picker after actual tree selection delivery retires the command owner", async () => {
+  it("does not create a picker after actual tree selection delivery retires the command owner", async (t) => {
     const runtime = await main.ensureRuntime();
-    spyOn(runtime, "resolveEnvironment").and.returnValue(null);
+    t.mock.method(runtime, "resolveEnvironment", () => null);
     providers.push(
       main.consumeTreeViewSelection({
         selectedPaths: () => {
@@ -145,15 +147,15 @@ describe("SOFiSTiK service and command lifetime", () => {
         },
       }),
     );
-    const create = spyOn(lumine.workspace, "addSelectList").and.callThrough();
+    const create = t.mock.method(lumine.workspace, "addSelectList");
     await lumine.commands.dispatch(lumine.workspace.getElement(), "sofistik-tools:toggle-help");
-    expect(create).not.toHaveBeenCalled();
+    assert.equal(create.mock.callCount(), 0);
   });
   it("retires a manual handler registered through the actual external registry", async () => {
     const lease = main.consumeOpenExternal(external);
     extra.push(lease);
     await lumine.packages.deactivatePackage("sofistik-tools");
-    expect(lease.disposed).toBe(true);
+    assert.equal(lease.disposed, true);
   });
   it("disposes a real external registration returned after its owner retires", () => {
     let registration;
@@ -165,6 +167,6 @@ describe("SOFiSTiK service and command lifetime", () => {
       },
     });
     extra.push(lease);
-    expect(registration.disposed).toBe(true);
+    assert.equal(registration.disposed, true);
   });
 });

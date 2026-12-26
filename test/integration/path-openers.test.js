@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -6,9 +8,8 @@ const { CompositeDisposable } = require("lumine");
 describe("SOFiSTiK versioned path openers", () => {
   let main, directory, resolver, registrations, leases, launch;
 
-  beforeEach(async () => {
-    jasmine.useRealClock();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+  beforeEach(async (t) => {
+    globalThis.attachToDOM(lumine.workspace.getElement());
     directory = fs.mkdtempSync(path.join(os.tmpdir(), "sofistik-path-openers-"));
     leases = new CompositeDisposable();
     main = (await lumine.packages.activatePackage("sofistik-tools")).mainModule;
@@ -16,10 +17,10 @@ describe("SOFiSTiK versioned path openers", () => {
     main.pathOpeners = null;
     const { SofistikContextResolver } = require("@lumine-code/sofistik-context");
     resolver = new SofistikContextResolver({ root: path.join(directory, "installed") });
-    registrations = spyOn(lumine.workspace, "addPathOpener").and.callThrough();
-    launch = spyOn(lumine.shell, "openApplication").and.resolveTo(4242);
-    spyOn(lumine.shell, "openPath").and.resolveTo("");
-    spyOn(lumine.application, "openWindow").and.resolveTo();
+    registrations = t.mock.method(lumine.workspace, "addPathOpener");
+    launch = t.mock.method(lumine.shell, "openApplication", async () => 4242);
+    t.mock.method(lumine.shell, "openPath", async () => "");
+    t.mock.method(lumine.application, "openWindow", async () => {});
   });
 
   afterEach(async () => {
@@ -46,8 +47,8 @@ describe("SOFiSTiK versioned path openers", () => {
   }
 
   function register() {
-    main.pathOpeners = new (require("../lib/path-openers"))(main, { resolver });
-    return registrations.calls.allArgs().map(([descriptor]) => descriptor);
+    main.pathOpeners = new (require("../../lib/path-openers"))(main, { resolver });
+    return registrations.mock.calls.map((call) => call.arguments).map(([descriptor]) => descriptor);
   }
 
   function choices(filePath, options = {}) {
@@ -65,16 +66,19 @@ describe("SOFiSTiK versioned path openers", () => {
     fs.writeFileSync(path.join(incomplete, "animator.exe"), "");
     register();
 
-    expect(choices(source()).map(({ label }) => label)).toEqual(
-      jasmine.arrayWithExactContents([
+    assert.deepEqual(
+      choices(source())
+        .map(({ label }) => label)
+        .toSorted(),
+      [
         "Animator 2018",
         "FEA Viewer 2020",
         "Animator 2026",
         "Viewer 2026",
         "DBInfo 2026",
-      ]),
+      ].toSorted(),
     );
-    expect(main.runtime).toBeNull();
+    assert.equal(main.runtime, null);
   });
 
   it("offers each native file type and preserves the SOFiPLUS companion-file condition", () => {
@@ -94,39 +98,56 @@ describe("SOFiSTiK versioned path openers", () => {
       [".sofistik", ["SSD 2026"]],
       [".results", ["ResultViewer 2026"]],
     ]) {
-      expect(choices(source(extension)).map(({ label }) => label)).toEqual(
-        jasmine.arrayWithExactContents(labels),
+      assert.deepEqual(
+        choices(source(extension))
+          .map(({ label }) => label)
+          .toSorted(),
+        labels.toSorted(),
       );
     }
     const drawing = path.join(directory, "drawing.dwg");
     fs.writeFileSync(drawing, "");
-    expect(choices(drawing)).toEqual([]);
+    assert.deepEqual(choices(drawing), []);
     fs.writeFileSync(path.join(directory, "drawing.dat"), "");
-    expect(choices(drawing).map(({ label }) => label)).toEqual(["SOFiPLUS 2026"]);
-    expect(choices(directory, { pathKind: "directory" })).toEqual([]);
-    expect(main.runtime).toBeNull();
+    assert.deepEqual(
+      choices(drawing).map(({ label }) => label),
+      ["SOFiPLUS 2026"],
+    );
+    assert.deepEqual(choices(directory, { pathKind: "directory" }), []);
+    assert.equal(main.runtime, null);
   });
 
-  it("launches the exact chosen release independently of the file's definition", async () => {
+  it("launches the exact chosen release independently of the file's definition", async (t) => {
     const installPath = install("2024");
     install("2026");
     register();
     const filePath = source();
     fs.writeFileSync(path.join(directory, "sofistik.def"), "SOF_VERSION=2026\n");
-    const resolve = spyOn(resolver, "resolve").and.throwError(
-      "A selected release must not be resolved again",
+    const resolve = t.mock.method(resolver, "resolve", () => {
+      throw new Error("A selected release must not be resolved again");
+    });
+
+    assert.equal(
+      await lumine.workspace.open(filePath, { opener: "sofistik-tools:animator-2024" }),
+      undefined,
     );
 
-    expect(
-      await lumine.workspace.open(filePath, { opener: "sofistik-tools:animator-2024" }),
-    ).toBeUndefined();
-
-    expect(launch).toHaveBeenCalledOnceWith(path.join(installPath, "animator.exe"), [filePath], {
-      cwd: directory,
-    });
-    expect(resolve).not.toHaveBeenCalled();
-    expect(main.runtime).toBeNull();
-    expect(fs.readFileSync(path.join(directory, "sofistik.def"), "utf8")).toBe(
+    assert.deepEqual(
+      launch.mock.calls.map((call) => call.arguments),
+      [
+        [
+          path.join(installPath, "animator.exe"),
+          [filePath],
+          {
+            cwd: directory,
+          },
+        ],
+      ],
+    );
+    assert.equal(resolve.mock.callCount(), 0);
+    assert.equal(main.runtime, null);
+    assert.equal(
+      fs.readFileSync(path.join(directory, "sofistik.def"), "utf8"),
       "SOF_VERSION=2026\n",
     );
   });
@@ -151,63 +172,70 @@ describe("SOFiSTiK versioned path openers", () => {
         external = service;
       }),
     );
-    expect(launcher).toBeDefined();
-    expect(external).toBeDefined();
+    assert.notEqual(launcher, undefined);
+    assert.notEqual(external, undefined);
     const host = await launcher.open({
       path: filePath,
       pane: lumine.workspace.getCenter().getActivePane(),
     });
     const available = host.getModel().getItems();
     const versioned = available.filter(({ id }) => id.startsWith("sofistik-tools:"));
-    expect(versioned.map(({ label }) => label)).toEqual(
-      jasmine.arrayWithExactContents(["Animator 2024", "Animator 2026"]),
+    assert.deepEqual(
+      versioned.map(({ label }) => label).toSorted(),
+      ["Animator 2024", "Animator 2026"].toSorted(),
     );
-    expect(
+    assert.equal(
       versioned.every(
         ({ isDefault, destinations }) =>
           !isDefault && destinations.length === 1 && destinations[0] === "current",
       ),
-    ).toBe(true);
-    expect(
+      true,
+    );
+    assert.equal(
       descriptors.every((descriptor) => descriptor.isDefaultEligible(filePath) === false),
-    ).toBe(true);
-    expect(available.find(({ id }) => id === "open-external").isDefault).toBe(true);
+      true,
+    );
+    assert.equal(available.find(({ id }) => id === "open-external").isDefault, true);
 
     await host.getModel().selectItemById("sofistik-tools:animator-2026");
     await host.getModel().confirmSelection();
-    expect(launch).toHaveBeenCalledOnceWith(
-      path.join(explicitInstall, "animator.exe"),
-      [filePath],
-      { cwd: directory },
+    assert.deepEqual(
+      launch.mock.calls.map((call) => call.arguments),
+      [[path.join(explicitInstall, "animator.exe"), [filePath], { cwd: directory }]],
     );
 
     await external.openExternal(filePath);
-    expect(launch.calls.mostRecent().args).toEqual([
+    assert.deepEqual(launch.mock.calls.at(-1).arguments, [
       path.join(automaticInstall, "animator.exe"),
       [filePath],
       { cwd: directory },
     ]);
-    expect(launch).toHaveBeenCalledTimes(2);
-    expect(lumine.shell.openPath).not.toHaveBeenCalled();
+    assert.equal(launch.mock.callCount(), 2);
+    assert.equal(lumine.shell.openPath.mock.callCount(), 0);
   });
 
   it("hides removed executables and refuses a stale selected opener", async () => {
     const installPath = install("2026");
     const [descriptor] = register();
     const filePath = source();
-    expect(choices(filePath).length).toBe(1);
+    assert.equal(choices(filePath).length, 1);
     fs.unlinkSync(path.join(installPath, "animator.exe"));
-    expect(choices(filePath)).toEqual([]);
-    await expectAsync(descriptor.open(filePath)).toBeRejectedWithError(/no longer available/);
-    expect(launch).not.toHaveBeenCalled();
-    expect(main.runtime).toBeNull();
+    assert.deepEqual(choices(filePath), []);
+    await assert.rejects(
+      descriptor.open(filePath),
+      (error) => error instanceof Error && /no longer available/.test(error.message),
+    );
+    assert.equal(launch.mock.callCount(), 0);
+    assert.equal(main.runtime, null);
   });
 
   it("reports a rejected explicit launch in the real Launcher without closing the chooser", async () => {
     const installPath = install("2026");
     register();
     const filePath = source();
-    launch.and.rejectWith(new Error("SOFiSTiK refused to start"));
+    launch.mock.mockImplementation(async () => {
+      throw new Error("SOFiSTiK refused to start");
+    });
     const launcher = (await lumine.packages.activatePackage("launcher")).mainModule;
     const host = await launcher.open({
       target: lumine.workspace.getElement(),
@@ -215,36 +243,65 @@ describe("SOFiSTiK versioned path openers", () => {
     });
     await host.getModel().selectItemById("sofistik-tools:animator-2026");
 
-    await expectAsync(host.getModel().confirmSelection()).toBeRejectedWithError(
-      "SOFiSTiK refused to start",
+    await assert.rejects(
+      host.getModel().confirmSelection(),
+      (error) => error instanceof Error && error.message === "SOFiSTiK refused to start",
     );
 
-    expect(host.isDestroyed()).toBe(false);
-    expect(host.getModel().getStatus().message).toBe("SOFiSTiK refused to start");
-    expect(launch).toHaveBeenCalledOnceWith(path.join(installPath, "animator.exe"), [filePath], {
-      cwd: directory,
-    });
-    expect(lumine.shell.openPath).not.toHaveBeenCalled();
+    assert.equal(host.isDestroyed(), false);
+    assert.equal(host.getModel().getStatus().message, "SOFiSTiK refused to start");
+    assert.deepEqual(
+      launch.mock.calls.map((call) => call.arguments),
+      [
+        [
+          path.join(installPath, "animator.exe"),
+          [filePath],
+          {
+            cwd: directory,
+          },
+        ],
+      ],
+    );
+    assert.equal(lumine.shell.openPath.mock.callCount(), 0);
   });
 
-  it("keeps a failed automatic external launch claimed and reports its actual error", async () => {
+  it("keeps a failed automatic external launch claimed and reports its actual error", async (t) => {
     const installPath = install("2026");
     register();
     const filePath = source();
     (await main.ensureRuntime()).environmentProvider = resolver;
-    launch.and.rejectWith(new Error("SOFiSTiK refused to start"));
-    const warning = spyOn(lumine.notifications, "addWarning");
+    launch.mock.mockImplementation(async () => {
+      throw new Error("SOFiSTiK refused to start");
+    });
+    const warning = t.mock.method(lumine.notifications, "addWarning", () => {});
     const external = (await lumine.packages.activatePackage("open-external")).mainModule;
 
     await external.provideOpenExternal().openExternal(filePath);
 
-    expect(launch).toHaveBeenCalledOnceWith(path.join(installPath, "animator.exe"), [filePath], {
-      cwd: directory,
-    });
-    expect(warning).toHaveBeenCalledOnceWith("Cannot open the SOFiSTiK application", {
-      detail: `${path.join(installPath, "animator.exe")}\n\nSOFiSTiK refused to start`,
-    });
-    expect(lumine.shell.openPath).not.toHaveBeenCalled();
+    assert.deepEqual(
+      launch.mock.calls.map((call) => call.arguments),
+      [
+        [
+          path.join(installPath, "animator.exe"),
+          [filePath],
+          {
+            cwd: directory,
+          },
+        ],
+      ],
+    );
+    assert.deepEqual(
+      warning.mock.calls.map((call) => call.arguments),
+      [
+        [
+          "Cannot open the SOFiSTiK application",
+          {
+            detail: `${path.join(installPath, "animator.exe")}\n\nSOFiSTiK refused to start`,
+          },
+        ],
+      ],
+    );
+    assert.equal(lumine.shell.openPath.mock.callCount(), 0);
   });
 
   it("removes its registrations and invalidates callbacks when the package unloads", async () => {
@@ -252,26 +309,30 @@ describe("SOFiSTiK versioned path openers", () => {
     const [previous] = register();
     const filePath = source();
     await lumine.packages.unloadPackage("sofistik-tools");
-    expect(choices(filePath)).toEqual([]);
-    expect(previous.canOpen(filePath)).toBe(false);
-    expect(await previous.open(filePath)).toBe("");
+    assert.deepEqual(choices(filePath), []);
+    assert.equal(previous.canOpen(filePath), false);
+    assert.equal(await previous.open(filePath), "");
     main = (await lumine.packages.activatePackage("sofistik-tools")).mainModule;
     main.pathOpeners?.dispose();
     register();
-    expect(choices(filePath).map(({ id }) => id)).toEqual(["sofistik-tools:animator-2026"]);
-    expect(launch).not.toHaveBeenCalled();
+    assert.deepEqual(
+      choices(filePath).map(({ id }) => id),
+      ["sofistik-tools:animator-2026"],
+    );
+    assert.equal(launch.mock.callCount(), 0);
   });
 
   it("replaces the dedicated Animator 2018 command with the installed-release choices", () => {
     const retired = "sofistik-tools:open-animator-2018";
-    expect(
-      lumine.commands
+    assert.ok(
+      !lumine.commands
         .findCommands({ target: lumine.workspace.getElement() })
-        .map(({ name }) => name),
-    ).not.toContain(retired);
-    expect(JSON.stringify(require("../menus/main.json"))).not.toContain(retired);
-    expect(fs.readFileSync(path.join(__dirname, "../keymaps/main.json"), "utf8")).not.toContain(
-      retired,
+        .map(({ name }) => name)
+        .includes(retired),
+    );
+    assert.ok(!JSON.stringify(require("../../menus/main.json")).includes(retired));
+    assert.ok(
+      !fs.readFileSync(path.join(__dirname, "../../keymaps/main.json"), "utf8").includes(retired),
     );
   });
 });
