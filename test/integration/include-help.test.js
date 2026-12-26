@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -40,13 +39,11 @@ describe("SOFiSTiK include help", () => {
   }
 
   function calls() {
-    return runtime.getViewer.mock.calls
-      .map((call) => call.arguments)
-      .map(([filePath, destination, reuse]) => ({
-        manual: path.basename(filePath),
-        destination,
-        reuse,
-      }));
+    return globalThis.callArgs(runtime.getViewer).map(([filePath, destination, reuse]) => ({
+      manual: path.basename(filePath),
+      destination,
+      reuse,
+    }));
   }
 
   beforeEach(async (t) => {
@@ -166,11 +163,7 @@ describe("SOFiSTiK include help", () => {
       await runtime.currentHelp(1);
 
       assert.equal(runtime.getViewer.mock.callCount(), 0);
-      assert.ok(
-        warning.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, ["No applicable SOFiSTiK module above the cursor"]),
-        ),
-      );
+      globalThis.assertCalledWith(warning, "No applicable SOFiSTiK module above the cursor");
     });
   }
 
@@ -182,11 +175,7 @@ describe("SOFiSTiK include help", () => {
     await runtime.currentHelp(1);
 
     assert.equal(runtime.getViewer.mock.callCount(), 0);
-    assert.ok(
-      warning.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ['Cannot find the manual for program "UNKNOWN"']),
-      ),
-    );
+    globalThis.assertCalledWith(warning, 'Cannot find the manual for program "UNKNOWN"');
   });
 
   it("keeps the initial module across repeated END records and CHAPTER headings", async () => {
@@ -307,10 +296,6 @@ describe("SOFiSTiK include help", () => {
     await lumine.commands.dispatch(lumine.views.getView(editor), "sofistik-tools:current-help");
 
     assert.equal(runtime.getViewer.mock.callCount(), 0);
-    assert.ok(
-      warning.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["No applicable SOFiSTiK module above the cursor"]),
-      ),
-    );
+    globalThis.assertCalledWith(warning, "No applicable SOFiSTiK module above the cursor");
   });
 });

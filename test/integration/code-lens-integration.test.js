@@ -131,7 +131,7 @@ describe("SOFiSTiK Run links in the code-lens frontend", () => {
       lumine.config.set("sofistik-tools.inlineActions", false);
       click(staleLink);
       await waitFor(() => rows().length === 0, "disabled Run links to disappear");
-      assert.ok(editor.getElement().querySelectorAll(".code-lens").length === 0);
+      assert.equal(editor.getElement().querySelectorAll(".code-lens").length, 0);
       assert.equal(runSpy.mock.callCount(), 0);
       assert.equal(processSpy.mock.callCount(), 0);
 
@@ -236,7 +236,7 @@ describe("SOFiSTiK Run links in the code-lens frontend", () => {
       await lumine.packages.unloadPackage("sofistik-tools");
       await waitFor(() => rows().length === 0, "provider links to be removed");
       assert.ok(!frontend.manager.registry.providers.includes(previousProvider));
-      assert.ok(editor.getElement().querySelectorAll(".code-lens").length === 0);
+      assert.equal(editor.getElement().querySelectorAll(".code-lens").length, 0);
 
       tools = await (
         await lumine.packages.activatePackage(PACKAGE_ROOT)

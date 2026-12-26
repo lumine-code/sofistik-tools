@@ -108,7 +108,7 @@ describe("SOFiSTiK immutable source boundaries", () => {
     assert.equal(await reading, null);
   });
 
-  it("reads only bounded child paths and manual command tokens around arbitrary source lines", async () => {
+  it("reads only bounded child paths and manual command tokens around arbitrary source lines", () => {
     const { scanCalculationFiles, scanManualDestination } = require("../../lib/source-metadata");
     const snapshot = source(
       "@ only-children\r\n@ child: żółć/😀.dat\r\n" + "x".repeat(100000) + "; MAT 1; GRP 2\r\n",

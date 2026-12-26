@@ -338,18 +338,15 @@ describe("SOFiSTiK program code lenses", () => {
     assert.equal(fs.readFileSync(editor.getPath(), "utf8"), original);
     finishSave();
     await running;
-    assert.deepEqual(
-      launch.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(launch), [
       [
-        [
-          {
-            command: path.join(directory, "wps.exe"),
-            args: [editor.getPath(), "-run:2", "-e"],
-            options: { cwd: path.dirname(editor.getPath()) },
-          },
-        ],
+        {
+          command: path.join(directory, "wps.exe"),
+          args: [editor.getPath(), "-run:2", "-e"],
+          options: { cwd: path.dirname(editor.getPath()) },
+        },
       ],
-    );
+    ]);
     assert.equal(warningText(), "");
   });
 
@@ -362,18 +359,15 @@ describe("SOFiSTiK program code lenses", () => {
       assert.equal(fs.readFileSync(editor.getPath(), "utf8"), `! saved header\n${original}`);
     });
     await lens.execute();
-    assert.deepEqual(
-      launch.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(launch), [
       [
-        [
-          {
-            command: path.join(directory, "wps.exe"),
-            args: [editor.getPath(), "-run:2", "-e"],
-            options: { cwd: path.dirname(editor.getPath()) },
-          },
-        ],
+        {
+          command: path.join(directory, "wps.exe"),
+          args: [editor.getPath(), "-run:2", "-e"],
+          options: { cwd: path.dirname(editor.getPath()) },
+        },
       ],
-    );
+    ]);
     assert.equal(warningText(), "");
   });
 

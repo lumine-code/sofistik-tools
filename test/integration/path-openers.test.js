@@ -48,7 +48,7 @@ describe("SOFiSTiK versioned path openers", () => {
 
   function register() {
     main.pathOpeners = new (require("../../lib/path-openers"))(main, { resolver });
-    return registrations.mock.calls.map((call) => call.arguments).map(([descriptor]) => descriptor);
+    return globalThis.callArgs(registrations).map(([descriptor]) => descriptor);
   }
 
   function choices(filePath, options = {}) {
@@ -132,18 +132,15 @@ describe("SOFiSTiK versioned path openers", () => {
       undefined,
     );
 
-    assert.deepEqual(
-      launch.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(launch), [
       [
-        [
-          path.join(installPath, "animator.exe"),
-          [filePath],
-          {
-            cwd: directory,
-          },
-        ],
+        path.join(installPath, "animator.exe"),
+        [filePath],
+        {
+          cwd: directory,
+        },
       ],
-    );
+    ]);
     assert.equal(resolve.mock.callCount(), 0);
     assert.equal(main.runtime, null);
     assert.equal(
@@ -199,10 +196,9 @@ describe("SOFiSTiK versioned path openers", () => {
 
     await host.getModel().selectItemById("sofistik-tools:animator-2026");
     await host.getModel().confirmSelection();
-    assert.deepEqual(
-      launch.mock.calls.map((call) => call.arguments),
-      [[path.join(explicitInstall, "animator.exe"), [filePath], { cwd: directory }]],
-    );
+    assert.deepEqual(globalThis.callArgs(launch), [
+      [path.join(explicitInstall, "animator.exe"), [filePath], { cwd: directory }],
+    ]);
 
     await external.openExternal(filePath);
     assert.deepEqual(launch.mock.calls.at(-1).arguments, [
@@ -250,18 +246,15 @@ describe("SOFiSTiK versioned path openers", () => {
 
     assert.equal(host.isDestroyed(), false);
     assert.equal(host.getModel().getStatus().message, "SOFiSTiK refused to start");
-    assert.deepEqual(
-      launch.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(launch), [
       [
-        [
-          path.join(installPath, "animator.exe"),
-          [filePath],
-          {
-            cwd: directory,
-          },
-        ],
+        path.join(installPath, "animator.exe"),
+        [filePath],
+        {
+          cwd: directory,
+        },
       ],
-    );
+    ]);
     assert.equal(lumine.shell.openPath.mock.callCount(), 0);
   });
 
@@ -278,29 +271,23 @@ describe("SOFiSTiK versioned path openers", () => {
 
     await external.provideOpenExternal().openExternal(filePath);
 
-    assert.deepEqual(
-      launch.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(launch), [
       [
-        [
-          path.join(installPath, "animator.exe"),
-          [filePath],
-          {
-            cwd: directory,
-          },
-        ],
+        path.join(installPath, "animator.exe"),
+        [filePath],
+        {
+          cwd: directory,
+        },
       ],
-    );
-    assert.deepEqual(
-      warning.mock.calls.map((call) => call.arguments),
+    ]);
+    assert.deepEqual(globalThis.callArgs(warning), [
       [
-        [
-          "Cannot open the SOFiSTiK application",
-          {
-            detail: `${path.join(installPath, "animator.exe")}\n\nSOFiSTiK refused to start`,
-          },
-        ],
+        "Cannot open the SOFiSTiK application",
+        {
+          detail: `${path.join(installPath, "animator.exe")}\n\nSOFiSTiK refused to start`,
+        },
       ],
-    );
+    ]);
     assert.equal(lumine.shell.openPath.mock.callCount(), 0);
   });
 

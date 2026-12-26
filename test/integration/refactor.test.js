@@ -196,18 +196,15 @@ describe("SOFiSTiK operation boundaries", () => {
     });
     await lumine.commands.dispatch(editor.getElement(), "sofistik-tools:calculation-wps");
     assert.equal(save.mock.callCount(), 1);
-    assert.deepEqual(
-      launch.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(launch), [
       [
-        [
-          {
-            command: path.join(installPath, "wps.exe"),
-            args: [editor.getPath()],
-            options: { cwd: path.dirname(editor.getPath()) },
-          },
-        ],
+        {
+          command: path.join(installPath, "wps.exe"),
+          args: [editor.getPath()],
+          options: { cwd: path.dirname(editor.getPath()) },
+        },
       ],
-    );
+    ]);
     assert.equal(warnings(), "");
   });
 
@@ -224,18 +221,15 @@ describe("SOFiSTiK operation boundaries", () => {
     });
     await lumine.commands.dispatch(editor.getElement(), "sofistik-tools:calculation-wps-current");
     assert.equal(save.mock.callCount(), 1);
-    assert.deepEqual(
-      launch.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(launch), [
       [
-        [
-          {
-            command: path.join(installPath, "wps.exe"),
-            args: [editor.getPath(), "-run:2", "-e"],
-            options: { cwd: path.dirname(editor.getPath()) },
-          },
-        ],
+        {
+          command: path.join(installPath, "wps.exe"),
+          args: [editor.getPath(), "-run:2", "-e"],
+          options: { cwd: path.dirname(editor.getPath()) },
+        },
       ],
-    );
+    ]);
     assert.equal(warnings(), "");
   });
 
@@ -249,18 +243,15 @@ describe("SOFiSTiK operation boundaries", () => {
       assert.equal(fs.readFileSync(editor.getPath(), "utf8"), `! saved header\n${original}`);
     });
     await lumine.commands.dispatch(editor.getElement(), "sofistik-tools:calculation-wps-current");
-    assert.deepEqual(
-      launch.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(launch), [
       [
-        [
-          {
-            command: path.join(installPath, "wps.exe"),
-            args: [editor.getPath(), "-run:2", "-e"],
-            options: { cwd: path.dirname(editor.getPath()) },
-          },
-        ],
+        {
+          command: path.join(installPath, "wps.exe"),
+          args: [editor.getPath(), "-run:2", "-e"],
+          options: { cwd: path.dirname(editor.getPath()) },
+        },
       ],
-    );
+    ]);
     assert.equal(warnings(), "");
   });
 
@@ -297,7 +288,7 @@ describe("SOFiSTiK operation boundaries", () => {
     await lumine.commands.dispatch(parent.getElement(), "sofistik-tools:calculation-wps");
     assert.equal(save.mock.callCount(), 1);
     assert.deepEqual(
-      launch.mock.calls.map((call) => call.arguments).map(([task]) => [task.command, task.args[0]]),
+      globalThis.callArgs(launch).map(([task]) => [task.command, task.args[0]]),
       [
         [path.join(parentInstall, "wps.exe"), parent.getPath()],
         [path.join(childInstall, "wps.exe"), child.getPath()],

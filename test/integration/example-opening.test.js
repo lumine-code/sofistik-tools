@@ -93,10 +93,7 @@ describe("SOFiSTiK example opening actions", () => {
 
     const result = await list.selectList.runAction("sofistik-tools:open-example-with");
 
-    assert.deepEqual(
-      open.mock.calls.map((call) => call.arguments),
-      [[{ path: item.filePath, pane }]],
-    );
+    assert.deepEqual(globalThis.callArgs(open), [[{ path: item.filePath, pane }]]);
     assert.equal(result.status, "success");
     assert.equal(list.selectListHost.isVisible(), false);
   });
@@ -112,17 +109,14 @@ describe("SOFiSTiK example opening actions", () => {
 
     await detachedList.selectList.runAction("sofistik-tools:open-example-with");
 
-    assert.deepEqual(
-      open.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(open), [
       [
-        [
-          {
-            path: item.filePath,
-            pane: extra.getEditorContainer().getActivePane(),
-          },
-        ],
+        {
+          path: item.filePath,
+          pane: extra.getEditorContainer().getActivePane(),
+        },
       ],
-    );
+    ]);
   });
 
   it("uses replacements and reports a missing Launcher service without activating a package", async (t) => {
@@ -140,14 +134,8 @@ describe("SOFiSTiK example opening actions", () => {
     await list.performAction("choose-opener", { item });
     replacementLease.dispose();
 
-    assert.deepEqual(
-      first.mock.calls.map((call) => call.arguments),
-      [[request]],
-    );
-    assert.deepEqual(
-      replacement.mock.calls.map((call) => call.arguments),
-      [[request]],
-    );
+    assert.deepEqual(globalThis.callArgs(first), [[request]]);
+    assert.deepEqual(globalThis.callArgs(replacement), [[request]]);
     await assert.rejects(
       list.performAction("choose-opener", { item }),
       (error) =>
@@ -177,7 +165,7 @@ describe("SOFiSTiK example opening actions", () => {
     ["sofistik-tools:open-example-external", { ctrlKey: true, altKey: true }],
     ["sofistik-tools:show-example-in-folder", { altKey: true, shiftKey: true }],
   ]) {
-    it(`dispatches only ${command} from its row gesture`, async (t) => {
+    it(`dispatches only ${command} from its row gesture`, (t) => {
       const run = t.mock.method(list.selectList, "runAction", async () => {});
       const row = list.selectList.getElement().querySelector("li");
 

@@ -237,22 +237,19 @@ describe("sofistik-tools item actions", () => {
       signal: controller.signal,
     });
 
-    assert.deepEqual(
-      open.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(open), [
       [
-        [
-          item.filePath,
-          {
-            dest: "GRP1",
-            destinationMode: "page",
-            pane,
-            pending: false,
-            signal: controller.signal,
-            activatePane: true,
-          },
-        ],
+        item.filePath,
+        {
+          dest: "GRP1",
+          destinationMode: "page",
+          pane,
+          pending: false,
+          signal: controller.signal,
+          activatePane: true,
+        },
       ],
-    );
+    ]);
   });
 
   it("shows the actions as a flow step and runs one against the master list", async (t) => {

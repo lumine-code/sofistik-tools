@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const TextView = require("../../lib/text-view");
 
 describe("TextView", () => {
@@ -27,7 +26,7 @@ describe("TextView", () => {
 
     lumine.commands.dispatch(textView.element, "core:confirm");
 
-    assert.ok(selected.mock.calls.some((call) => isDeepStrictEqual(call.arguments, ["*.cdb"])));
+    globalThis.assertCalledWith(selected, "*.cdb");
   });
 
   it("cleans up when its modal panel is destroyed", async () => {
@@ -58,9 +57,7 @@ describe("TextView", () => {
     read.mock.mockImplementation(originalGetText);
     textView.miniEditor.setText("żółć/😀/*.gra");
     lumine.commands.dispatch(textView.element, "core:confirm");
-    assert.ok(
-      selected.mock.calls.some((call) => isDeepStrictEqual(call.arguments, ["żółć/😀/*.gra"])),
-    );
+    globalThis.assertCalledWith(selected, "żółć/😀/*.gra");
   });
 
   it("keeps rejected input open and clears its shared error after an edit", async (t) => {

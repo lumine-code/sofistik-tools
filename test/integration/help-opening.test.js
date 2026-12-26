@@ -148,22 +148,19 @@ describe("SOFiSTiK manual opening actions", () => {
         viewer,
       );
 
-      assert.deepEqual(
-        open.mock.calls.map((call) => call.arguments),
+      assert.deepEqual(globalThis.callArgs(open), [
         [
-          [
-            item.filePath,
-            {
-              dest: "GRP1",
-              destinationMode: "page",
-              pane,
-              pending,
-              signal: controller.signal,
-              activatePane: true,
-            },
-          ],
+          item.filePath,
+          {
+            dest: "GRP1",
+            destinationMode: "page",
+            pane,
+            pending,
+            signal: controller.signal,
+            activatePane: true,
+          },
         ],
-      );
+      ]);
     });
   }
 

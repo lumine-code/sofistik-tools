@@ -339,11 +339,7 @@ describe("sofistik-tools", () => {
       });
       mainModule.setVersion("2024");
       assert.equal(write.mock.callCount(), 0);
-      assert.ok(
-        warning.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, ["Save a file before choosing its SOFiSTiK release."]),
-        ),
-      );
+      globalThis.assertCalledWith(warning, "Save a file before choosing its SOFiSTiK release.");
       assert.deepEqual(mainModule.environmentContext(), { readDefinition: false });
       assert.equal(mainModule.getVersion(), null);
       assert.equal(mainModule.getLanguage(), "en");
@@ -496,16 +492,13 @@ describe("sofistik-tools", () => {
         4242,
       );
 
-      assert.deepEqual(
-        launch.mock.calls.map((call) => call.arguments),
+      assert.deepEqual(globalThis.callArgs(launch), [
         [
-          [
-            path.join(envPath, "2026", "SOFiSTiK 2026", "wingraf.exe"),
-            [path.join(dir, "model.gra"), "-test"],
-            { cwd: dir },
-          ],
+          path.join(envPath, "2026", "SOFiSTiK 2026", "wingraf.exe"),
+          [path.join(dir, "model.gra"), "-test"],
+          { cwd: dir },
         ],
-      );
+      ]);
     });
 
     it("reports a failed WinGRAF start and keeps the external request claimed", async (t) => {
@@ -593,34 +586,25 @@ describe("sofistik-tools", () => {
         const results = mainModule.openTreePaths(method[4].toLowerCase() + method.slice(5), props);
         assert.equal(Array.isArray(results), true);
         assert.deepEqual(await Promise.all(results), [undefined, 4242, undefined]);
-        assert.deepEqual(
-          warning.mock.calls.map((call) => call.arguments),
+        assert.deepEqual(globalThis.callArgs(warning), [
           [
-            [
-              "Cannot open 2 missing SOFiSTiK files.",
-              {
-                detail: [outputs[0], outputs[2]].join("\n"),
-                detailCollapsed: true,
-              },
-            ],
+            "Cannot open 2 missing SOFiSTiK files.",
+            {
+              detail: [outputs[0], outputs[2]].join("\n"),
+              detailCollapsed: true,
+            },
           ],
-        );
+        ]);
         if (executable) {
-          assert.deepEqual(
-            launch.mock.calls.map((call) => call.arguments),
+          assert.deepEqual(globalThis.callArgs(launch), [
             [
-              [
-                path.join(envPath, "2026", "SOFiSTiK 2026", executable),
-                [outputs[1], "-test"],
-                { cwd: dir },
-              ],
+              path.join(envPath, "2026", "SOFiSTiK 2026", executable),
+              [outputs[1], "-test"],
+              { cwd: dir },
             ],
-          );
+          ]);
         } else {
-          assert.deepEqual(
-            launch.mock.calls.map((call) => call.arguments),
-            [[outputs[1]]],
-          );
+          assert.deepEqual(globalThis.callArgs(launch), [[outputs[1]]]);
         }
         assert.deepEqual(props, { version: "2026", parameters: ["-test"] });
       });
@@ -638,18 +622,15 @@ describe("sofistik-tools", () => {
           undefined,
           undefined,
         ]);
-        assert.deepEqual(
-          warning.mock.calls.map((call) => call.arguments),
+        assert.deepEqual(globalThis.callArgs(warning), [
           [
-            [
-              "Cannot open 1 missing SOFiSTiK file.",
-              {
-                detail: output,
-                detailCollapsed: false,
-              },
-            ],
+            "Cannot open 1 missing SOFiSTiK file.",
+            {
+              detail: output,
+              detailCollapsed: false,
+            },
           ],
-        );
+        ]);
         assert.equal(launch.mock.callCount(), 0);
         assert.equal(open.mock.callCount(), 0);
       });
@@ -666,7 +647,7 @@ describe("sofistik-tools", () => {
 
       assert.deepEqual(await Promise.all(mainModule.openTreePaths("openReport")), [4242, 4242]);
       assert.deepEqual(
-        launch.mock.calls.map((call) => call.arguments),
+        globalThis.callArgs(launch),
         outputs.map((filePath) => [
           path.join(envPath, "2026", "SOFiSTiK 2026", "ursula.exe"),
           [filePath],
@@ -693,17 +674,14 @@ describe("sofistik-tools", () => {
           mainModule.openTreePaths(method[4].toLowerCase() + method.slice(5));
         else mainModule[method](source);
 
-        assert.deepEqual(
-          warning.mock.calls.map((call) => call.arguments),
+        assert.deepEqual(globalThis.callArgs(warning), [
           [
-            [
-              "SOFiSTiK file not found",
-              {
-                detail: `Path: ${output}`,
-              },
-            ],
+            "SOFiSTiK file not found",
+            {
+              detail: `Path: ${output}`,
+            },
           ],
-        );
+        ]);
       });
     }
 
@@ -724,7 +702,7 @@ describe("sofistik-tools", () => {
           [4242, 4242],
         );
         assert.deepEqual(
-          launch.mock.calls.map((call) => call.arguments),
+          globalThis.callArgs(launch),
           sources.map((filePath) => [
             path.join(envPath, "2026", "SOFiSTiK 2026", executable),
             includeMissingPath ? [mainModule.changeExtension(filePath, extension)] : [],
@@ -746,9 +724,7 @@ describe("sofistik-tools", () => {
       assert.deepEqual(mainModule.openTreePaths("openReport"), [undefined, undefined]);
       assert.equal(warning.mock.callCount(), 2);
       assert.equal(
-        warning.mock.calls
-          .map((call) => call.arguments)
-          .every(([message]) => message.includes("ursula.exe")),
+        globalThis.callArgs(warning).every(([message]) => message.includes("ursula.exe")),
         true,
       );
       assert.equal(launch.mock.callCount(), 0);
@@ -765,20 +741,17 @@ describe("sofistik-tools", () => {
       const launch = t.mock.method(lumine.shell, "openApplication", () => {});
 
       assert.deepEqual(mainModule.openTreePaths("openReport"), [undefined, undefined]);
-      assert.deepEqual(
-        warning.mock.calls.map((call) => call.arguments),
+      assert.deepEqual(globalThis.callArgs(warning), [
         [
-          [
-            "Cannot open 2 missing SOFiSTiK files.",
-            {
-              detail: sources
-                .map((filePath) => mainModule.changeExtension(filePath, ".cdb"))
-                .join("\n"),
-              detailCollapsed: true,
-            },
-          ],
+          "Cannot open 2 missing SOFiSTiK files.",
+          {
+            detail: sources
+              .map((filePath) => mainModule.changeExtension(filePath, ".cdb"))
+              .join("\n"),
+            detailCollapsed: true,
+          },
         ],
-      );
+      ]);
       assert.equal(launch.mock.callCount(), 0);
     });
   });
@@ -1031,20 +1004,17 @@ describe("sofistik-tools", () => {
           { path: blocked, phase: "mutation", code: "EBUSY", message, syscall: "unlink" },
         ]);
         assert.deepEqual(fs.readdirSync(dir), ["model.cdb"]);
-        assert.deepEqual(
-          warning.mock.calls.map((call) => call.arguments),
+        assert.deepEqual(globalThis.callArgs(warning), [
           [
-            [
-              "Deleted 1 file. Could not delete 1.",
-              {
-                detail: "model.cdb — EBUSY: resource busy or locked",
-                detailCollapsed: true,
-                dismissable: true,
-                window,
-              },
-            ],
+            "Deleted 1 file. Could not delete 1.",
+            {
+              detail: "model.cdb — EBUSY: resource busy or locked",
+              detailCollapsed: true,
+              dismissable: true,
+              window,
+            },
           ],
-        );
+        ]);
       } finally {
         lumine.project.setPaths(previousPaths);
       }
@@ -1060,20 +1030,17 @@ describe("sofistik-tools", () => {
       assert.equal(result.failed[0]?.path, missing);
       assert.equal(result.failed[0]?.phase, "scan");
       assert.equal(result.failed[0]?.code, "ENOENT");
-      assert.deepEqual(
-        warning.mock.calls.map((call) => call.arguments),
+      assert.deepEqual(globalThis.callArgs(warning), [
         [
-          [
-            "Could not scan 1 selected folder.",
-            {
-              detail: `${missing} — ENOENT: no such file or directory`,
-              detailCollapsed: true,
-              dismissable: true,
-              window: undefined,
-            },
-          ],
+          "Could not scan 1 selected folder.",
+          {
+            detail: `${missing} — ENOENT: no such file or directory`,
+            detailCollapsed: true,
+            dismissable: true,
+            window: undefined,
+          },
         ],
-      );
+      ]);
     });
   });
 
@@ -1210,7 +1177,7 @@ describe("sofistik-tools", () => {
 
       // The command is in the application menu, which has no enabled state:
       // doing nothing silently leaves the user with no way to tell why.
-      assert.ok(calls.length === 0);
+      assert.equal(calls.length, 0);
       const notifications = lumine.notifications.getNotifications();
       assert.equal(notifications.length, before + 1);
       assert.equal(notifications[notifications.length - 1].getType(), "warning");
@@ -1266,9 +1233,7 @@ describe("sofistik-tools", () => {
       mainModule.dataProvider = { forRelease };
       t.mock.method(mainModule, "getViewer", () => {});
       await mainModule.currentHelp(1);
-      assert.ok(
-        forRelease.mock.calls.some((call) => isDeepStrictEqual(call.arguments, ["2026", "en"])),
-      );
+      globalThis.assertCalledWith(forRelease, "2026", "en");
     });
 
     it("reports a missing PDF service without falling back to a workspace opener", async (t) => {
@@ -1360,23 +1325,20 @@ describe("sofistik-tools", () => {
 
         assert.deepEqual(await mainModule.getViewer("C:\\docs\\aqua.pdf", "LC", reuse), viewer);
 
-        assert.deepEqual(
-          open.mock.calls.map((call) => call.arguments),
+        assert.deepEqual(globalThis.callArgs(open), [
           [
-            [
-              "C:\\docs\\aqua.pdf",
-              {
-                tag: "SOFiSTiK",
-                reuse,
-                dest: "LC",
-                destinationMode: "page",
-                split: "right",
-                activatePane: false,
-                signal: mainModule.abortController.signal,
-              },
-            ],
+            "C:\\docs\\aqua.pdf",
+            {
+              tag: "SOFiSTiK",
+              reuse,
+              dest: "LC",
+              destinationMode: "page",
+              split: "right",
+              activatePane: false,
+              signal: mainModule.abortController.signal,
+            },
           ],
-        );
+        ]);
         assert.equal(workspaceOpen.mock.callCount(), 0);
       });
     }
@@ -1423,23 +1385,11 @@ describe("sofistik-tools", () => {
       t.mock.method(mainModule, "openWinGRAF", () => {});
       t.mock.method(mainModule, "openAnimator", () => {});
       await handler.openExternal("C:\\proj\\model.dat");
-      assert.ok(
-        mainModule.openTeddy.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, ["C:\\proj\\model.dat"]),
-        ),
-      );
+      globalThis.assertCalledWith(mainModule.openTeddy, "C:\\proj\\model.dat");
       await handler.openExternal("C:\\proj\\plot.gra");
-      assert.ok(
-        mainModule.openWinGRAF.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, ["C:\\proj\\plot.gra"]),
-        ),
-      );
+      globalThis.assertCalledWith(mainModule.openWinGRAF, "C:\\proj\\plot.gra");
       await handler.openExternal("C:\\proj\\model.cdb");
-      assert.ok(
-        mainModule.openAnimator.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, ["C:\\proj\\model.cdb"]),
-        ),
-      );
+      globalThis.assertCalledWith(mainModule.openAnimator, "C:\\proj\\model.cdb");
       assert.equal(await handler.openExternal("C:\\proj\\other.xyz"), undefined);
 
       disposable.dispose();
