@@ -35,7 +35,7 @@ describe("sofistik-tools bootstrap activation", () => {
     mainModule.provideCodeLens();
     for (const filename of ["command-context.js", "program-actions.js", "document-structure.js"]) {
       assert.equal(
-        require.cache[path.join(pack.path, "lib", filename)],
+        require.cache[require.resolve(path.join(pack.path, "lib", filename))],
         undefined,
         `${filename} should load when a supported source action needs it`,
       );

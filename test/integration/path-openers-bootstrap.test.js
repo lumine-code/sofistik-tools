@@ -67,7 +67,7 @@ describe("SOFiSTiK path opener discovery ownership", () => {
       .filter(({ id }) => id.startsWith("sofistik-tools:"));
 
   it("keeps the resolver and application registrations absent for unrelated paths and directories", (t) => {
-    const modulePath = path.join(pack.path, "lib/path-openers.js");
+    const modulePath = require.resolve(path.join(pack.path, "lib/path-openers.js"));
     const loaded = () =>
       Object.values(require.cache).filter((entry) => typeof entry?.filename === "string");
     const create = t.mock.method(main, "createPathOpeners");
