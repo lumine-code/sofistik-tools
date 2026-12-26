@@ -30,6 +30,8 @@ async function waitFor(check, description) {
 }
 
 describe("SOFiSTiK Run links in the code-lens frontend", () => {
+  const fixtureRoot = fs.realpathSync.native(os.tmpdir());
+  const prefix = "sofistik-run-links-";
   let tools, frontend, editor, directory, filePath, processSpy, runSpy, editors, otherPane;
 
   const companionPath = (name) =>
@@ -50,7 +52,7 @@ describe("SOFiSTiK Run links in the code-lens frontend", () => {
   }
 
   beforeEach(async (t) => {
-    directory = fs.mkdtempSync(path.join(os.tmpdir(), "sofistik-run-links-"));
+    directory = fs.mkdtempSync(path.join(fixtureRoot, prefix));
     editors = [];
     otherPane = null;
     for (const name of ["sofistik-tools", "code-lens"])
@@ -88,8 +90,10 @@ describe("SOFiSTiK Run links in the code-lens frontend", () => {
       lumine.config.unset("code-lens.enabled");
       lumine.config.unset("sofistik-tools.inlineActions");
       lumine.config.unset("sofistik-tools.inlineActions", { scopeSelector: ".source.sofistik" });
-      if (path.dirname(directory) !== os.tmpdir()) throw new Error("Unexpected fixture directory");
-      await fs.promises.rm(directory, {
+      const owned = fs.realpathSync.native(directory);
+      if (path.dirname(owned) !== fixtureRoot || !path.basename(owned).startsWith(prefix))
+        throw new Error("Unexpected fixture directory");
+      await fs.promises.rm(owned, {
         recursive: true,
         force: true,
         maxRetries: 10,
