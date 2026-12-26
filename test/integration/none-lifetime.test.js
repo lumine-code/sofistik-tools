@@ -4,13 +4,6 @@ const path = require("node:path");
 
 describe("SOFiSTiK source lifetimes across None", () => {
   let editor, main, grammar;
-  const deferred = () => {
-    let resolve;
-    const promise = new Promise((done) => {
-      resolve = done;
-    });
-    return { promise, resolve };
-  };
   beforeEach(async () => {
     globalThis.attachToDOM(lumine.workspace.getElement());
     const language = await lumine.packages.activatePackage(
@@ -71,7 +64,7 @@ describe("SOFiSTiK source lifetimes across None", () => {
   });
 
   it("starts fresh source commands without waiting for an obsolete runtime import", async (t) => {
-    const old = deferred();
+    const old = Promise.withResolvers();
     const run = t.mock.fn();
     const operationsStub = { runCalc: run };
     const operation = t.mock.fn(() => operationsStub);
@@ -93,7 +86,7 @@ describe("SOFiSTiK source lifetimes across None", () => {
 
   for (const transition of ["None cycle", "aborted request"])
     it(`retires a held lens readiness request after ${transition}`, async (t) => {
-      const old = deferred();
+      const old = Promise.withResolvers();
       const mode = editor.getBuffer().getLanguageMode();
       const ready = mode.ready;
       mode.ready = old.promise;
@@ -124,7 +117,7 @@ describe("SOFiSTiK source lifetimes across None", () => {
   it("keeps an old lens action inert after None while its runtime load is pending", async (t) => {
     const provider = main.provideCodeLens();
     const lens = (await provider.codeLenses(editor))[0];
-    const old = deferred();
+    const old = Promise.withResolvers();
     const run = t.mock.fn();
     t.mock.method(main, "ensureRuntime", () => old.promise);
     const pending = lens.execute();
@@ -141,7 +134,7 @@ describe("SOFiSTiK source lifetimes across None", () => {
     const provider = main.provideCodeLens();
     const controller = new AbortController();
     const lens = (await provider.codeLenses(editor, { signal: controller.signal }))[0];
-    const old = deferred();
+    const old = Promise.withResolvers();
     const run = t.mock.fn();
     t.mock.method(main, "ensureRuntime", () => old.promise);
     const pending = lens.execute();
@@ -154,7 +147,7 @@ describe("SOFiSTiK source lifetimes across None", () => {
   });
 
   it("retires a calculation readiness wait before transaction work and allows fresh execution", async (t) => {
-    const old = deferred();
+    const old = Promise.withResolvers();
     const mode = editor.getBuffer().getLanguageMode();
     const ready = mode.ready;
     mode.ready = old.promise;
