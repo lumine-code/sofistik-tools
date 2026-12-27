@@ -64,6 +64,24 @@ describe("SOFiSTiK service and command lifetime", () => {
       assert.equal(main[field], payload);
     });
   }
+  it("captures the live tree selection before the withdrawing provider finishes cleanup", () => {
+    const earlier = { selectedPaths: () => ["project"] };
+    const latest = { selectedPaths: () => ["retired"] };
+    let paths;
+    consumers.push(
+      hub.consume("tree-view.selection", "^1", (service) => ({
+        dispose() {
+          if (service === latest) paths = main.treeView?.selectedPaths();
+        },
+      })),
+      hub.consume("tree-view.selection", "^1", main.consumeTreeViewSelection.bind(main)),
+    );
+    providers.push(hub.provide("tree-view.selection", "1.0.0", earlier));
+    hub.provide("tree-view.selection", "1.0.0", latest).dispose();
+    assert.deepEqual(paths, ["project"]);
+    assert.equal(main.runtime, null);
+  });
+
   it("accepts only the PDF service major declared by the package manifest", () => {
     const versions = require("../../package.json").consumedServices["pdf-view"].versions;
     for (const [range, method] of Object.entries(versions)) {
