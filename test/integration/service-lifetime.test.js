@@ -113,6 +113,28 @@ describe("SOFiSTiK service and command lifetime", () => {
     assert.equal(main.launcherService, null);
     assert.equal(runtime.launcherService, null);
   });
+  it("never initializes the runtime from a withdrawn external handler", (t) => {
+    const load = t.mock.method(main, "ensureRuntime", async () => null);
+    let handler;
+    const delivery = { live: true };
+    const cleanup = t.mock.fn();
+    const lease = main.consumeOpenExternal(
+      {
+        registerHandler(value) {
+          handler = value;
+          return { dispose: cleanup };
+        },
+      },
+      delivery,
+    );
+    extra.push(lease);
+    delivery.live = false;
+    assert.equal(handler.openExternal("example.dat"), undefined);
+    lease.dispose();
+    assert.equal(load.mock.callCount(), 0);
+    assert.equal(cleanup.mock.callCount(), 1);
+  });
+
   it("cancels an unfinished PDF help operation when its runtime is disposed", async (t) => {
     const runtime = await main.ensureRuntime();
     const open = t.mock.fn((filePath, { signal }) => {
