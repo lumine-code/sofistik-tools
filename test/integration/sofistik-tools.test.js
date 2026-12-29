@@ -1010,7 +1010,7 @@ describe("sofistik-tools", () => {
             {
               detail: "model.cdb — EBUSY: resource busy or locked",
               detailCollapsed: true,
-              dismissable: true,
+              persistent: true,
               window,
             },
           ],
@@ -1036,7 +1036,7 @@ describe("sofistik-tools", () => {
           {
             detail: `${missing} — ENOENT: no such file or directory`,
             detailCollapsed: true,
-            dismissable: true,
+            persistent: true,
             window: undefined,
           },
         ],
