@@ -19,6 +19,67 @@ describe("SOFiSTiK immutable source boundaries", () => {
     directory = null;
   });
 
+  it("skips ordinary data in bounded reads and ends a continuation at the next physical row", (t) => {
+    const snapshot = source(
+      "x $$\r\n" +
+        "spt no 8 x 1.25 y 3 z 0\r\n".repeat(9000) +
+        "+PROG ASE\r\n" +
+        "row $$\n+PROG JOINED\n" +
+        "row $$\n\n+PROG AQUA\n",
+    );
+    const reader = t.mock.method(Object.getPrototypeOf(snapshot), "reader");
+    assert.deepEqual(
+      records(snapshot).map(({ row, module }) => [row, module]),
+      [
+        [9001, "ASE"],
+        [9006, "AQUA"],
+      ],
+    );
+    assert.ok(reader.mock.callCount() < 100, "ordinary rows must share the scan cursor");
+  });
+
+  it("preserves controls, scopes and header offsets across fragmented and partial reads", (t) => {
+    const text = [
+      "\uFEFF+prOG AQUA URS:1;SYS echo",
+      "#define nested",
+      "spt 1",
+      "+PROG SKIP",
+      "#Enddef",
+      "x <Text>",
+      "end",
+      "+prog SKIP",
+      "</Text>",
+      "TXBB",
+      "+prog SKIP",
+      "txen",
+      "x $$",
+      "  +PrOg SKIP",
+      "a; chapter new; -apply xyz",
+      "   $prog off",
+      "+prog ASE",
+    ].join("\r\n");
+    const snapshot = source(text);
+    const expected = records(snapshot);
+    assert.deepEqual(
+      expected.map(({ row, kind }) => [row, kind]),
+      [
+        [0, "PROG"],
+        [0, "SYS"],
+        [14, "CHAPTER"],
+        [14, "APPLY"],
+        [15, "PROG"],
+        [16, "PROG"],
+      ],
+    );
+    const prototype = Object.getPrototypeOf(snapshot);
+    const read = prototype.reader;
+    let size;
+    t.mock.method(prototype, "reader", function (limit) {
+      return read.call(this, Math.min(size, limit));
+    });
+    for (size of [1, 2, 5, 16, 29, 31, 57, 91]) assert.deepEqual(records(snapshot), expected);
+  });
+
   it(
     "scans a line beyond the native string limit without a whole line or document read",
     { timeout: 30000 },
